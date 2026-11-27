@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -194,7 +195,7 @@ class LoomaApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: context.watch<ThemeProvider>().themeMode,
-      scrollBehavior: const _BouncingScrollBehavior(),
+      scrollBehavior: const LoomaScrollBehavior(),
       // Smoothness check: flutter run --profile --dart-define=PERF_OVERLAY=true
       showPerformanceOverlay: const bool.fromEnvironment('PERF_OVERLAY'),
       navigatorKey: navigatorKey,
@@ -223,9 +224,21 @@ class LoomaApp extends StatelessWidget {
   }
 }
 
-/// iOS-style rubber-band scrolling on every platform.
-class _BouncingScrollBehavior extends MaterialScrollBehavior {
-  const _BouncingScrollBehavior();
+/// iOS-style rubber-band scrolling on every platform. Lists and pages can
+/// also be dragged with a mouse (desktop browsers), not only with a finger,
+/// pen or trackpad.
+class LoomaScrollBehavior extends MaterialScrollBehavior {
+  const LoomaScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.unknown,
+  };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>

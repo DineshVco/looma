@@ -32,7 +32,10 @@
   <style>
     /* The loading screen: shown at once, before Flutter has started, so
        there is never a blank page. Removed at Flutter's first frame. */
-    html, body { background: #FEF7F2; margin: 0; height: 100%; }
+    /* No browser "swipe back" or bounce on the page itself, so sideways
+       swipes inside Looma (the welcome pages) are Looma's own. */
+    html, body { background: #FEF7F2; margin: 0; height: 100%;
+                 overscroll-behavior: none; }
     #looma-splash {
       position: fixed; inset: 0; z-index: 10;
       display: flex; flex-direction: column;
