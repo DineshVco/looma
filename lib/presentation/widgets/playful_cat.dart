@@ -20,9 +20,10 @@ import 'looma_loader.dart';
 /// while the app is in the background, and when a newer cat is on screen:
 /// only one cat moves at a time.
 ///
-/// The cat sits at the right; the ball rests just in front of it, on a
-/// "floor" [floorFromBottom] px above this box's bottom edge (the greeting
-/// card crops the bottom of the cat).
+/// The ball rests in front of the cat, by its chest, and rolls to the left
+/// and back within the cat's own width (so it never reaches anything beside
+/// the cat), on a "floor" [floorFromBottom] px above this box's bottom edge
+/// (the greeting card crops the bottom of the cat).
 class PlayfulCat extends StatefulWidget {
   const PlayfulCat({
     super.key,
@@ -44,9 +45,6 @@ class PlayfulCat extends StatefulWidget {
   /// How far the ball rolls to the left (and back).
   static const double roll = 24;
 
-  /// Room the ball needs to the left of the cat (its size and its roll).
-  static const double ballRoom = ballSize + roll + 6;
-
   /// For tests about other things (the feed's scrolling): the cat holds
   /// still, so "wait until nothing moves" can finish.
   @visibleForTesting
@@ -62,10 +60,9 @@ class PlayfulCat extends StatefulWidget {
   /// The most the head tilts towards the ball (6 degrees).
   static const double maxTilt = 6 * math.pi / 180;
 
-  /// The box's width for a cat [catHeight] tall: the cat and the ball's
-  /// room.
-  static double widthFor(double catHeight) =>
-      catHeight * LoomaCatBlink.aspect + ballRoom;
+  /// The box's width for a cat [catHeight] tall: just the cat (the ball
+  /// plays in front of it).
+  static double widthFor(double catHeight) => catHeight * LoomaCatBlink.aspect;
 
   /// Where the ball is during a roll, 0 (at rest) to 1 (furthest left), at
   /// [t] (0-1 of the roll): out and back, easing at both ends.
@@ -193,8 +190,9 @@ class PlayfulCatState extends State<PlayfulCat>
     final width = PlayfulCat.widthFor(catHeight);
     const ball = PlayfulCat.ballSize;
     final floor = catHeight - widget.floorFromBottom;
-    // The ball rests just in front of the cat, a little over its body.
-    final rest = width - catWidth - ball + 8;
+    // The ball rests in front of the cat's chest; even at the far end of
+    // its roll it stays within the cat's width.
+    final rest = math.max(PlayfulCat.roll + 2, catWidth * 0.46 - ball / 2);
 
     // Its own layer: the breathing redraws only this small corner, not the
     // card or the feed.
@@ -224,8 +222,9 @@ class PlayfulCatState extends State<PlayfulCat>
                     child: CustomPaint(
                       key: const ValueKey('yarn-thread'),
                       painter: _ThreadPainter(
-                        from: Offset(width - catWidth + 16, floor - 4),
-                        to: Offset(x + ball * 0.7, floor - ball * 0.3),
+                        // From the ball to the cat's paw, off right.
+                        from: Offset(width - 4, floor - 2),
+                        to: Offset(x + ball * 0.8, floor - ball * 0.3),
                         floor: floor,
                         color: thread,
                       ),
