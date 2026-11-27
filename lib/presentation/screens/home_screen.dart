@@ -18,6 +18,9 @@ import '../widgets/community_cards.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fade_slide_in.dart';
+import '../../data/encrypted_box.dart';
+import 'care/breathe_screen.dart';
+import 'care/mood_screen.dart';
 import '../widgets/feed_greeting.dart';
 import '../widgets/ios.dart';
 import '../widgets/post_actions.dart';
@@ -235,6 +238,22 @@ class _HomeScreenState extends State<HomeScreen> {
     return false;
   }
 
+  /// "Check in" on the greeting card: the mood check-in (on the web, the
+  /// same note as in Care: it is kept only in the phone app).
+  void _openCheckIn() {
+    if (EncryptedBox.explainOnWeb(context)) return;
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const MoodScreen()));
+  }
+
+  /// "Breathe 1 min" on the greeting card.
+  void _openBreathe() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const BreatheScreen()));
+  }
+
   void _openPost(Post post) {
     Navigator.of(context).push(
       PostRoute<void>(
@@ -306,7 +325,13 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               SliverList(
                 delegate: SliverChildListDelegate([
-                  wide(FeedGreeting(name: _greetingName)),
+                  wide(
+                    FeedGreeting(
+                      name: _greetingName,
+                      onCheckIn: _openCheckIn,
+                      onBreathe: _openBreathe,
+                    ),
+                  ),
                   if (_themedWeek != null)
                     wide(ThemedWeekBanner(week: _themedWeek!)),
                   if (_smallWins != null)

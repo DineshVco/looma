@@ -6,14 +6,19 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:women_community_support/core/security/secure_store.dart';
 import 'package:women_community_support/core/theme/app_theme.dart';
+import 'package:women_community_support/data/encrypted_box.dart';
+import 'package:women_community_support/data/mood.dart';
+import 'package:women_community_support/presentation/screens/care/breathe_screen.dart';
+import 'package:women_community_support/presentation/screens/care/mood_screen.dart';
+import 'package:women_community_support/presentation/widgets/quick_exit_button.dart';
 import 'package:women_community_support/core/utils/greeting.dart';
 import 'package:women_community_support/data/models/community.dart';
 import 'package:women_community_support/data/models/post.dart';
 import 'package:women_community_support/data/repositories/post_repository.dart';
 import 'package:women_community_support/presentation/screens/home_screen.dart';
 import 'package:women_community_support/presentation/widgets/fade_slide_in.dart';
-import 'package:women_community_support/presentation/widgets/feed_greeting.dart';
 
 import 'support/real_fonts.dart';
 import 'package:women_community_support/presentation/widgets/looma_header.dart';
@@ -101,8 +106,11 @@ Future<_FakeRepo> _pumpHome(
   final repo = _FakeRepo();
   if (posts != null) repo.posts = posts;
   await tester.pumpWidget(
-    Provider<PostRepository>.value(
-      value: repo,
+    MultiProvider(
+      providers: [
+        Provider<PostRepository>.value(value: repo),
+        Provider<MoodStore>.value(value: MoodStore(MemorySecureStore())),
+      ],
       child: MaterialApp(
         theme: AppTheme.light,
         builder:
@@ -245,24 +253,6 @@ void main() {
       expect(shown, greaterThanOrEqualTo(0.5));
     });
 
-    testWidgets('the hero is about 120 px with the greeting and one line', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
-      final hero = tester.getSize(find.byType(HeroCard));
-      expect(hero.height, inInclusiveRange(118, 130));
-      final texts = find.descendant(
-        of: find.byType(HeroCard),
-        matching: find.byType(Text),
-      );
-      expect(texts, findsNWidgets(2)); // greeting + one short line
-      expect(
-        find.textContaining('new discussion'),
-        findsNothing,
-      ); // the count left the hero
-      expect(find.text(HomeScreen.emptyMessage), findsNothing);
-    });
-
     testWidgets('only the empty feed shows the cat and its warm line', (
       tester,
     ) async {
@@ -293,40 +283,6 @@ void main() {
       // The hero and the question card have scrolled away.
       expect(find.byType(HeroCard).hitTestable(), findsNothing);
       expect(find.text('Question of the day').hitTestable(), findsNothing);
-    });
-
-    testWidgets('a cat peeks in at the hero\'s right edge', (tester) async {
-      await _pumpHome(tester);
-      final hero = tester.getRect(find.byType(HeroCard));
-      final cat = tester.getRect(find.byType(PeekingCat));
-      // In the bottom right corner of the hero, over the painting.
-      expect(
-        hero.contains(cat.topLeft) && hero.contains(cat.bottomRight),
-        isTrue,
-      );
-      expect(cat.center.dx, greaterThan(hero.center.dx));
-      expect(cat.center.dy, greaterThan(hero.center.dy));
-      // Decorative: screen readers skip it.
-      expect(
-        find.descendant(
-          of: find.byType(PeekingCat),
-          matching: find.byType(ExcludeSemantics),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('Reduce motion: the cat is simply there', (tester) async {
-      await _pumpHome(tester, reduceMotion: true);
-      final fade = tester.widget<FadeTransition>(
-        find
-            .descendant(
-              of: find.byType(PeekingCat),
-              matching: find.byType(FadeTransition),
-            )
-            .first,
-      );
-      expect(fade.opacity.value, 1);
     });
   });
 
@@ -551,5 +507,44 @@ void main() {
   testWidgets('Discuss greets her by her first name', (tester) async {
     await _pumpHome(tester);
     expect(find.text(greetingFor(DateTime.now(), name: 'Bee')), findsOneWidget);
+  });
+
+  group('the greeting card on Discuss', () {
+    testWidgets('about 180 px; Quick exit is not covered', (tester) async {
+      await _pumpHome(tester, sixInchPhone: true);
+      final card = tester.getRect(find.byKey(const ValueKey('greeting-card')));
+      expect(card.height, lessThanOrEqualTo(190));
+      expect(card.height, greaterThanOrEqualTo(150));
+      final exit = tester.getRect(find.byType(QuickExitButton));
+      expect(exit.overlaps(card), isFalse);
+      expect(find.byType(QuickExitButton).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('"Check in" opens the mood check-in', (tester) async {
+      await _pumpHome(tester, sixInchPhone: true);
+      await tester.tap(find.byKey(const ValueKey('greeting-check-in')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MoodScreen), findsOneWidget);
+    });
+
+    testWidgets('"Breathe 1 min" opens Breathe', (tester) async {
+      await _pumpHome(tester, sixInchPhone: true);
+      await tester.tap(find.byKey(const ValueKey('greeting-breathe')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(BreatheScreen), findsOneWidget);
+    });
+
+    testWidgets('on the web, "Check in" explains it is in the phone app', (
+      tester,
+    ) async {
+      EncryptedBox.debugPretendWeb = true;
+      addTearDown(() => EncryptedBox.debugPretendWeb = null);
+      await _pumpHome(tester, sixInchPhone: true);
+      await tester.tap(find.byKey(const ValueKey('greeting-check-in')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MoodScreen), findsNothing);
+      expect(find.text(EncryptedBox.webNote), findsOneWidget);
+    });
   });
 }
