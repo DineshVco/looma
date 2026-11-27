@@ -12,6 +12,7 @@ import 'card_picture.dart';
 import 'living_cat.dart';
 import 'hero_card.dart';
 import 'looma_cat_blink.dart';
+import 'playful_cat.dart';
 import '../../core/utils/haptics.dart';
 
 /// The top of Discuss: a painted card (by time of day, about 180 px) with
@@ -158,14 +159,15 @@ class _FeedGreetingState extends State<FeedGreeting>
       // The painted Looma cat peeks up from the corner, cropped by the
       // card's bottom edge. No circle behind it. Blinks now and then;
       // still with Reduce motion.
+      // The cat (with its yarn ball) in the corner, cropped by the card's
+      // bottom edge; the ball rolls 6 px above that edge.
       corner: const Positioned(
         right: -4,
         bottom: -FeedGreeting.catCropped,
-        child: ExcludeSemantics(
-          child: LoomaCatBlink(
-            key: ValueKey('greeting-cat'),
-            height: FeedGreeting.catHeight,
-          ),
+        child: PlayfulCat(
+          key: ValueKey('greeting-cat'),
+          catHeight: FeedGreeting.catHeight,
+          floorFromBottom: FeedGreeting.catCropped + 6,
         ),
       ),
       children: [
@@ -228,11 +230,17 @@ class _FeedGreetingState extends State<FeedGreeting>
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      greetingReassurance,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        color: palette.text,
+                    // It ends before the yarn ball's path too.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: bottomWidth - PlayfulCat.ballRoom,
+                      ),
+                      child: Text(
+                        greetingReassurance,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: palette.text,
+                        ),
                       ),
                     ),
                   ],

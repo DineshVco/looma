@@ -12,6 +12,7 @@ import 'package:women_community_support/data/encrypted_box.dart';
 import 'package:women_community_support/data/mood.dart';
 import 'package:women_community_support/presentation/screens/care/breathe_screen.dart';
 import 'package:women_community_support/presentation/screens/care/mood_screen.dart';
+import 'package:women_community_support/presentation/widgets/playful_cat.dart';
 import 'package:women_community_support/presentation/widgets/quick_exit_button.dart';
 import 'package:women_community_support/core/utils/greeting.dart';
 import 'package:women_community_support/data/models/community.dart';
@@ -135,6 +136,10 @@ double _offset(WidgetTester tester) =>
 
 void main() {
   setUpAll(loadRealFonts);
+  // The greeting card's cat breathes in a loop; these tests wait until
+  // nothing moves, so it holds still here (playful_cat_test covers it).
+  setUp(() => PlayfulCat.debugHoldStill = true);
+  tearDown(() => PlayfulCat.debugHoldStill = false);
 
   for (final restMs in [150, 300, 450]) {
     testWidgets('finger rests ${restMs}ms on a post, then flings: the feed '

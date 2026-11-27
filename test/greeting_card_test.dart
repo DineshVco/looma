@@ -6,6 +6,7 @@ import 'package:women_community_support/core/utils/greeting.dart';
 import 'package:women_community_support/presentation/widgets/feed_greeting.dart';
 import 'package:women_community_support/presentation/widgets/hero_card.dart';
 import 'package:women_community_support/presentation/widgets/looma_cat_blink.dart';
+import 'package:women_community_support/presentation/widgets/playful_cat.dart';
 
 import 'support/real_fonts.dart';
 
@@ -144,7 +145,9 @@ void main() {
     expect(find.byType(LoomaCatBlink), findsOneWidget);
     expect(find.byType(PeekingCat), findsNothing);
     final card = tester.getRect(_card);
-    final cat = tester.getRect(_cat);
+    final cat = tester.getRect(
+      find.descendant(of: _cat, matching: find.byType(LoomaCatBlink)),
+    );
     // Bottom right, and the card's bottom edge crops it.
     expect(cat.center.dx, greaterThan(card.center.dx));
     expect(cat.bottom, greaterThan(card.bottom));
@@ -232,7 +235,29 @@ void main() {
 /// The greeting, its line, both buttons and the caption all end before the
 /// cat, or above it.
 void _expectClearOfCat(WidgetTester tester) {
-  final cat = tester.getRect(_cat);
+  // The cat picture, and the yarn ball anywhere on its roll.
+  final picture = tester.getRect(
+    find.descendant(of: _cat, matching: find.byType(LoomaCatBlink)),
+  );
+  final ball = tester.getRect(find.byKey(const ValueKey('greeting-yarn')));
+  final path = Rect.fromLTRB(
+    ball.left - PlayfulCat.roll,
+    ball.top,
+    ball.right,
+    ball.bottom,
+  );
+  for (final cat in [picture, path]) {
+    _expectNothingOn(tester, cat);
+  }
+  // Inside the card, left to right.
+  final card = tester.getRect(_card);
+  expect(
+    tester.getRect(find.byKey(const ValueKey('greeting'))).right,
+    lessThanOrEqualTo(card.right),
+  );
+}
+
+void _expectNothingOn(WidgetTester tester, Rect cat) {
   for (final finder in [
     find.byKey(const ValueKey('greeting')),
     find.byKey(const ValueKey('greeting-line')),
@@ -248,10 +273,4 @@ void _expectClearOfCat(WidgetTester tester) {
       reason: '$finder at $rect, cat at $cat',
     );
   }
-  // Inside the card, left to right.
-  final card = tester.getRect(_card);
-  expect(
-    tester.getRect(find.byKey(const ValueKey('greeting'))).right,
-    lessThanOrEqualTo(card.right),
-  );
 }
