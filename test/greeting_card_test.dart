@@ -192,9 +192,10 @@ void main() {
   }
 
   test('text stays readable on any painting (AA), light and dark', () {
-    // Text reaches at most this far across the card (see the 320 px and
-    // 390 px checks above): the veil there is strong enough for AA even
-    // over pure black or pure white paint.
+    // The small text (4.5:1) reaches at most greetingSmallText across, the
+    // large handwritten greeting (3:1) greetingLargeText (measured below).
+    // Checked over the worst spot a painting could have: pure black, or
+    // pure white (dimmed in dark mode).
     const veil = HeroVeil.greeting;
     double contrast(Color a, Color b) {
       final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -203,25 +204,96 @@ void main() {
     }
 
     for (final brightness in Brightness.values) {
-      final palette =
-          brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
-      for (var x = 0.0; x <= 0.86; x += 0.02) {
+      final dark = brightness == Brightness.dark;
+      final palette = dark ? AppPalette.dark : AppPalette.light;
+      final dim = dark ? HeroVeil.greetingDarkDim : 1.0;
+      final white = Color.from(alpha: 1, red: dim, green: dim, blue: dim);
+      for (var x = 0.0; x <= HeroVeil.greetingLargeText + 1e-9; x += 0.01) {
         final tint = veil.colorAt(brightness, palette.discussHeroGradient, x);
         final alpha = veil.alphaAt(brightness, x);
-        expect(alpha, greaterThanOrEqualTo(0.85), reason: 'x=$x');
-        for (final paint in [
-          const Color(0xFF000000),
-          const Color(0xFFFFFFFF),
-        ]) {
+        final needed = x <= HeroVeil.greetingSmallText + 1e-9 ? 4.5 : 3.0;
+        for (final paint in [const Color(0xFF000000), white]) {
           final shown = Color.alphaBlend(tint.withValues(alpha: alpha), paint);
           expect(
             contrast(palette.text, shown),
-            greaterThanOrEqualTo(4.5),
+            greaterThanOrEqualTo(needed),
             reason: '$brightness x=$x over $paint',
           );
         }
       }
+      // Clear on the right, so the painting shows.
+      expect(veil.alphaAt(brightness, 0.95), 0);
     }
+  });
+
+  for (final dark in [false, true]) {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {
+      testWidgets('${dark ? 'dark' : 'light'}, ${width.round()} px, '
+          '${scale}x: text stays inside the readable part of the veil', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          now: _at(14),
+          name: 'Nurulhidayahtu',
+          width: width,
+          textScale: scale,
+          dark: dark,
+        );
+        final card = tester.getRect(_card);
+        double across(Finder f) =>
+            (tester.getRect(f).right - card.left) / card.width;
+        for (final small in [
+          find.byKey(const ValueKey('greeting-line')),
+          _checkIn,
+          _breathe,
+          find.text(greetingReassurance),
+        ]) {
+          expect(
+            across(small),
+            lessThanOrEqualTo(HeroVeil.greetingSmallText),
+            reason: '$small',
+          );
+        }
+        expect(
+          across(find.byKey(const ValueKey('greeting'))),
+          lessThanOrEqualTo(HeroVeil.greetingLargeText),
+        );
+      });
+    }
+  }
+
+  testWidgets('dark mode: a dimmed, colourful painting (dusk by day, night '
+      'in the evening)', (tester) async {
+    await _pump(tester, now: _at(14), dark: true);
+    expect(tester.widget<HeroCard>(_card).scene, HeroScene.dusk);
+    expect(find.byKey(const ValueKey('hero-dimmed')), findsOneWidget);
+    await _pump(tester, now: _at(20), dark: true);
+    expect(tester.widget<HeroCard>(_card).scene, HeroScene.night);
+    // Light mode: the time's own painting, not dimmed.
+    await _pump(tester, now: _at(14));
+    expect(tester.widget<HeroCard>(_card).scene, HeroScene.morning);
+    expect(find.byKey(const ValueKey('hero-dimmed')), findsNothing);
+  });
+
+  testWidgets('a bigger cat on a phone; the caption beside the buttons when '
+      'there is room, else below', (tester) async {
+    await _pump(tester, now: _at(14));
+    final cat = tester.getSize(find.byType(LoomaCatBlink));
+    expect(cat.height, FeedGreeting.catHeight); // 125: 20% bigger than 104
+    // A phone: no room beside, so it sits under the buttons.
+    expect(
+      tester.getRect(find.text(greetingReassurance)).top,
+      greaterThanOrEqualTo(tester.getRect(_checkIn).bottom - 1),
+    );
+    // About 13 px shorter than the 176 px card before.
+    expect(tester.getSize(_card).height, lessThanOrEqualTo(165));
+    // A wider screen (tablet, desktop browser): on the same row.
+    await _pump(tester, now: _at(14), width: 600);
+    final caption = tester.getRect(find.text(greetingReassurance));
+    final breathe = tester.getRect(_breathe);
+    expect(caption.left, greaterThan(breathe.right));
+    expect(caption.center.dy, closeTo(breathe.center.dy, 4));
   });
 
   testWidgets('Reduce motion: the cat is still (no blink timers)', (

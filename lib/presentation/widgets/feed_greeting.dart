@@ -47,20 +47,30 @@ class FeedGreeting extends StatefulWidget {
   final VoidCallback? onCheckIn;
   final VoidCallback? onBreathe;
 
-  /// The card's height with normal text on a phone (it grows with larger
-  /// text, never cutting anything).
-  static const double heroHeight = 176;
+  /// The card's least height (it is as tall as its text and buttons need:
+  /// about 160 px on a phone, more with larger text, never cutting).
+  static const double heroHeight = 140;
 
   /// Inside the card, text grows at most this much (even with 2x text).
   static const double maxTextScale = 1.4;
 
   /// The painted cat in the corner: this tall, and how much of its height
   /// the card's bottom edge crops.
-  static const double catHeight = 104;
-  static const double catCropped = 22;
+  /// On a phone (card about 342 px wide) the cat is 125 px tall; on a
+  /// narrow phone a little smaller, so the buttons keep their room.
+  static const double catHeight = 125;
+  static const double catCropped = 12;
 
-  /// How wide the cat shows inside the card (it sits 4 px past the edge).
-  static const double catVisibleWidth = catHeight * LoomaCatBlink.aspect - 4;
+  static double catHeightFor(double cardWidth) =>
+      (cardWidth * 0.366).clamp(96.0, catHeight);
+
+  /// Space around the card's text.
+  static const double padding = 12;
+
+  /// How wide a cat [height] tall shows inside the card (it sits 4 px past
+  /// the edge).
+  static double catVisibleWidth(double height) =>
+      height * LoomaCatBlink.aspect - 4;
 
   /// The soft buttons: cream, a little see-through, in light and dark mode
   /// (their dark text passes AA on it).
@@ -141,32 +151,31 @@ class _FeedGreetingState extends State<FeedGreeting>
   ) {
     final theme = Theme.of(context);
     final palette = context.palette;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     // The buttons and caption end before the cat (which shows this wide,
     // plus a small gap).
+    final catHeight = FeedGreeting.catHeightFor(cardWidth);
     final bottomWidth =
-        cardWidth - AppSpacing.md - FeedGreeting.catVisibleWidth - 8;
+        cardWidth -
+        FeedGreeting.padding -
+        FeedGreeting.catVisibleWidth(catHeight) -
+        8;
     return HeroCard(
       key: const ValueKey('greeting-card'),
-      scene: HeroScene.forTime(time),
+      scene: dark ? HeroScene.forTimeDark(time) : HeroScene.forTime(time),
+      darkDim: HeroVeil.greetingDarkDim,
       minHeight: FeedGreeting.heroHeight,
       veil: HeroVeil.greeting,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      // The painted Looma cat peeks up from the corner, cropped by the
-      // card's bottom edge. No circle behind it. Blinks now and then;
-      // still with Reduce motion.
-      // The cat (with its yarn ball) in the corner, cropped by the card's
-      // bottom edge; the ball rolls 6 px above that edge.
-      corner: const Positioned(
+      padding: const EdgeInsets.all(FeedGreeting.padding),
+      // The painted Looma cat (both eyes and the flower showing) peeks up
+      // from the corner, a little cropped by the card's bottom edge, with
+      // its yarn ball rolling 6 px above that edge. No circle behind it.
+      corner: Positioned(
         right: -4,
         bottom: -FeedGreeting.catCropped,
         child: PlayfulCat(
-          key: ValueKey('greeting-cat'),
-          catHeight: FeedGreeting.catHeight,
+          key: const ValueKey('greeting-cat'),
+          catHeight: catHeight,
           floorFromBottom: FeedGreeting.catCropped + 6,
         ),
       ),
@@ -194,51 +203,50 @@ class _FeedGreetingState extends State<FeedGreeting>
                   Icon(AppIcons.heart, size: 18, color: palette.text),
                 ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                greetingLine(time),
-                key: const ValueKey('greeting-line'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: palette.text,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              // Side by side, or one under the other when there is no
-              // room (small phone, large text); never under the cat.
+              // Beside the cat, so it ends before it.
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: bottomWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Text(
+                  greetingLine(time),
+                  key: const ValueKey('greeting-line'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.text,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              // The buttons, and "You are not alone here." beside them when
+              // there is room; otherwise it (or a button) moves to the next
+              // line (small phone, large text). Never under the cat.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: bottomWidth),
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 0,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        _SoftPill(
-                          key: const ValueKey('greeting-check-in'),
-                          icon: AppIcons.mood,
-                          label: 'Check in',
-                          onTap: widget.onCheckIn,
-                        ),
-                        _SoftPill(
-                          key: const ValueKey('greeting-breathe'),
-                          icon: AppIcons.breathe,
-                          label: 'Breathe 1 min',
-                          onTap: widget.onBreathe,
-                        ),
-                      ],
+                    _SoftPill(
+                      key: const ValueKey('greeting-check-in'),
+                      icon: AppIcons.mood,
+                      label: 'Check in',
+                      onTap: widget.onCheckIn,
                     ),
-                    const SizedBox(height: 2),
-                    // It ends before the yarn ball's path too.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: bottomWidth - PlayfulCat.ballRoom,
-                      ),
+                    _SoftPill(
+                      key: const ValueKey('greeting-breathe'),
+                      icon: AppIcons.breathe,
+                      label: 'Breathe 1 min',
+                      onTap: widget.onBreathe,
+                    ),
+                    // Smaller and lighter than the buttons.
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2),
                       child: Text(
                         greetingReassurance,
+                        key: const ValueKey('greeting-caption'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 13,
+                          fontWeight: FontWeight.w400,
                           color: palette.text,
                         ),
                       ),
@@ -289,7 +297,7 @@ class _SoftPill extends StatelessWidget {
             widthFactor: 1,
             child: Container(
               constraints: const BoxConstraints(minHeight: 36),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
                 color: FeedGreeting.pillFill,
                 borderRadius: BorderRadius.circular(999),
