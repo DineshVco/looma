@@ -85,7 +85,19 @@ class HeroVeil {
     darkAlphas: [0.92, 0.88, 0.85, 0.2, 0.2],
   );
 
-  static const List<HeroVeil> all = [standard, care, discuss];
+  /// The Discuss greeting card: the greeting and its line reach about 85%
+  /// across (the buttons and caption stop before the painted cat), so the
+  /// veil stays strong that far (at least 85%: AA on any painting) and the
+  /// painting shows on the right edge and around the cat.
+  static const HeroVeil greeting = HeroVeil(
+    tinted: true,
+    textWidth: 0.86,
+    stops: [0, 0.7, 0.88, 0.95, 1],
+    lightAlphas: [0.95, 0.92, 0.86, 0.4, 0.25],
+    darkAlphas: [0.93, 0.9, 0.86, 0.5, 0.4],
+  );
+
+  static const List<HeroVeil> all = [standard, care, discuss, greeting];
 
   /// A soft blush wash in the top left corner (light mode).
   static const double blushWash = 0.18;
@@ -134,7 +146,16 @@ class HeroCard extends StatelessWidget {
     this.minHeight = 176,
     this.paintingScale = 1,
     this.veil = HeroVeil.standard,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.corner,
   });
+
+  /// Space around the text.
+  final EdgeInsets padding;
+
+  /// Drawn in the bottom right corner, inside the card's rounded edge (so a
+  /// picture there is cropped by it), under the text.
+  final Widget? corner;
 
   final HeroScene scene;
 
@@ -162,12 +183,7 @@ class HeroCard extends StatelessWidget {
     final alphas = veil.alphasFor(brightness);
 
     final text = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
+      padding: padding,
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
         // The padding takes a little of the card, so the text stays well
@@ -275,6 +291,7 @@ class HeroCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (corner != null) corner!,
             text,
             if (onTap != null)
               Positioned.fill(
