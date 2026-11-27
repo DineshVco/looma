@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:women_community_support/core/theme/app_theme.dart';
 import 'package:women_community_support/data/microcopy.dart';
 import 'package:women_community_support/presentation/widgets/card_picture.dart';
+import 'package:women_community_support/presentation/widgets/feed_greeting.dart';
 import 'package:women_community_support/presentation/screens/create_post_screen.dart';
 import 'package:women_community_support/presentation/screens/me/post_list_screen.dart';
 import 'package:women_community_support/presentation/screens/onboarding_screen.dart';
@@ -145,6 +146,53 @@ void main() {
       );
     });
   }
+
+  for (final dark in [false, true]) {
+    for (final (slot, hour) in [('afternoon', 14), ('night', 23)]) {
+      testWidgets('greeting card, $slot', (tester) async {
+        await _shoot(
+          tester,
+          'greeting_$slot',
+          () => Scaffold(
+            body: ListView(
+              children: [
+                const SizedBox(height: 60),
+                FeedGreeting(
+                  now: DateTime(2026, 11, 27, hour),
+                  name: 'Najwa',
+                  onCheckIn: () {},
+                  onBreathe: () {},
+                ),
+              ],
+            ),
+          ),
+          dark: dark,
+        );
+      });
+    }
+  }
+
+  testWidgets('greeting card, 320 px, 2x text', (tester) async {
+    await _shoot(
+      tester,
+      'greeting_afternoon',
+      () => Scaffold(
+        body: ListView(
+          children: [
+            const SizedBox(height: 60),
+            FeedGreeting(
+              now: DateTime(2026, 11, 27, 9),
+              name: 'Nurulhidayah',
+              onCheckIn: () {},
+              onBreathe: () {},
+            ),
+          ],
+        ),
+      ),
+      width: 320,
+      textScale: 2,
+    );
+  });
 
   testWidgets('welcome, 320 px, 2x text', (tester) async {
     await _shoot(
