@@ -10,7 +10,6 @@ import 'package:women_community_support/core/theme/app_theme.dart';
 import 'package:women_community_support/presentation/widgets/card_picture.dart';
 import 'package:women_community_support/presentation/widgets/hero_card.dart';
 
-
 /// WCAG contrast ratio of two opaque colours.
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -225,7 +224,9 @@ void main() {
     }
 
     test('the painting shows: each veil is strong only behind the text', () {
-      for (final veil in HeroVeil.all) {
+      // (The Discuss greeting veil is lighter over a dimmed painting; it
+      // has its own AA test in greeting_card_test.)
+      for (final veil in HeroVeil.all.where((v) => v != HeroVeil.greeting)) {
         for (final b in Brightness.values) {
           expect(veil.alphaAt(b, veil.textWidth), greaterThanOrEqualTo(0.8));
         }

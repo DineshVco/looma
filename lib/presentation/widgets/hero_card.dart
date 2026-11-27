@@ -30,6 +30,14 @@ enum HeroScene {
     if (hour >= 17 && hour < 22) return HeroScene.dusk;
     return HeroScene.night;
   }
+
+  /// Dark mode on Discuss: the warm dusk painting by day, and the night
+  /// sky with its stars and moon in the evening and late at night (both
+  /// dimmed, see HeroCard.darkDim).
+  static HeroScene forTimeDark(DateTime time) {
+    final hour = time.hour;
+    return hour >= 5 && hour < 17 ? HeroScene.dusk : HeroScene.night;
+  }
 }
 
 /// The veil that keeps text readable: strongest on the left (under the
@@ -85,17 +93,29 @@ class HeroVeil {
     darkAlphas: [0.92, 0.88, 0.85, 0.2, 0.2],
   );
 
-  /// The Discuss greeting card: the greeting and its line reach about 85%
-  /// across (the buttons and caption stop before the painted cat), so the
-  /// veil stays strong that far (at least 85%: AA on any painting) and the
-  /// painting shows on the right edge and around the cat.
+  /// The Discuss greeting card: a soft gradient only behind the text. The
+  /// smaller text ends about 70% across, the large handwritten greeting
+  /// about 78%; from there it fades to clear, so the painting shows on the
+  /// right and around the cat. It is lighter than the other veils because
+  /// in dark mode the painting is dimmed (darkDim). It still gives AA over
+  /// any spot of the painting: 4.5:1 for the small text up to [greetingSmallText],
+  /// 3:1 for the large greeting up to [greetingLargeText] (a test checks
+  /// pure black in light mode and the dimmed pure white in dark).
   static const HeroVeil greeting = HeroVeil(
     tinted: true,
-    textWidth: 0.86,
-    stops: [0, 0.7, 0.88, 0.95, 1],
-    lightAlphas: [0.95, 0.92, 0.86, 0.4, 0.25],
-    darkAlphas: [0.93, 0.9, 0.86, 0.5, 0.4],
+    textWidth: 0.78,
+    stops: [0, 0.45, 0.72, 0.8, 0.92],
+    lightAlphas: [0.88, 0.78, 0.62, 0.5, 0],
+    darkAlphas: [0.86, 0.74, 0.62, 0.45, 0],
   );
+
+  /// How far across the greeting card's small text (line 2, buttons,
+  /// caption) and its large greeting may reach.
+  static const double greetingSmallText = 0.72;
+  static const double greetingLargeText = 0.8;
+
+  /// How bright the painting is under the greeting veil in dark mode.
+  static const double greetingDarkDim = 0.72;
 
   static const List<HeroVeil> all = [standard, care, discuss, greeting];
 
@@ -148,7 +168,12 @@ class HeroCard extends StatelessWidget {
     this.veil = HeroVeil.standard,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.corner,
+    this.darkDim = 1,
   });
+
+  /// In dark mode the painting is shown at this brightness (1: as is), so
+  /// it stays colourful without glaring.
+  final double darkDim;
 
   /// Space around the text.
   final EdgeInsets padding;
@@ -234,7 +259,19 @@ class HeroCard extends StatelessWidget {
                 key: const ValueKey('hero-painting'),
                 scale: paintingScale,
                 alignment: Alignment.centerRight,
-                child: _Painting(scene: scene),
+                child:
+                    brightness == Brightness.dark && darkDim < 1
+                        ? ColorFiltered(
+                          key: const ValueKey('hero-dimmed'),
+                          colorFilter: ColorFilter.matrix([
+                            darkDim, 0, 0, 0, 0, //
+                            0, darkDim, 0, 0, 0, //
+                            0, 0, darkDim, 0, 0, //
+                            0, 0, 0, 1, 0,
+                          ]),
+                          child: _Painting(scene: scene),
+                        )
+                        : _Painting(scene: scene),
               ),
             ),
             // The veil: strong on the left, under the text.
