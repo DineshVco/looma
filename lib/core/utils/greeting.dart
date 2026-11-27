@@ -52,8 +52,25 @@ String greetingFor(DateTime time, {String? name}) {
   return n == null ? words : '$words, $n';
 }
 
-/// The small line under the greeting.
+/// The small caption at the bottom of the Discuss greeting card.
 const String greetingReassurance = 'You are not alone here.';
+
+/// The warm second line of the Discuss greeting, by time of day: morning
+/// 05:00-11:59, afternoon 12:00-17:59, evening 18:00-21:59 and late night
+/// 22:00-04:59.
+String greetingLine(DateTime time) {
+  final hour = time.hour;
+  if (hour >= 5 && hour < 12) {
+    return 'A gentle start. One small step at a time.';
+  }
+  if (hour >= 12 && hour < 18) {
+    return 'Pause for a moment. How is your day going?';
+  }
+  if (hour >= 18 && hour < 22) {
+    return 'You made it through today. Rest if you can.';
+  }
+  return 'Cannot sleep? Try one slow breath with us.';
+}
 
 /// How many of [timestamps] fall within the last 24 hours of [now].
 int countRecent(Iterable<DateTime> timestamps, {DateTime? now}) {
