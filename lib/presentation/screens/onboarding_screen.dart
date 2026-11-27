@@ -42,6 +42,11 @@ class OnboardingScreen extends StatefulWidget {
 
   static const int pageCount = 4;
 
+  /// A page scrolls up and down only when it does not fit (small phone,
+  /// large text); otherwise it takes no vertical drags at all, so a swipe
+  /// sideways always turns the page.
+  static const ScrollPhysics pagePhysics = BouncingScrollPhysics();
+
   /// The page background: soft blush at the top to cream at the bottom.
   static const List<Color> lightBackground = [
     Color(0xFFF9E4DF),
@@ -98,13 +103,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _skip() {
-    final last = OnboardingScreen.pageCount - 1;
+  void _skip() => _goTo(OnboardingScreen.pageCount - 1);
+
+  /// To [page]: a short slide, or at once with Reduce motion. For visitors
+  /// who cannot swipe (a mouse, a switch, a screen reader).
+  void _goTo(int page) {
+    if (page < 0 || page >= OnboardingScreen.pageCount) return;
     if (AppMotion.reduced(context)) {
-      _pages.jumpToPage(last);
+      _pages.jumpToPage(page);
     } else {
       _pages.animateToPage(
-        last,
+        page,
         duration: AppMotion.slow,
         curve: AppMotion.enter,
       );
@@ -236,6 +245,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: _PageDots(
                           count: OnboardingScreen.pageCount,
                           index: _index,
+                          onTap: _goTo,
+                          onNext: () => _goTo(_index + 1),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -327,6 +338,8 @@ class _WelcomePage extends StatelessWidget {
             ],
           ).createShader(rect),
       child: SingleChildScrollView(
+        key: const ValueKey('welcome-scroll'),
+        physics: OnboardingScreen.pagePhysics,
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenHorizontal,
           0,
@@ -427,6 +440,7 @@ class _IdeaPage extends StatelessWidget {
         );
         final art = IdeaArt.fit(LoomaCats.aspect[asset] ?? 1, box);
         return SingleChildScrollView(
+          physics: OnboardingScreen.pagePhysics,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.screenHorizontal,
             vertical: AppSpacing.lg,
@@ -749,38 +763,109 @@ class _FeatureTile extends StatelessWidget {
   }
 }
 
-/// Page dots; the active one grows into a longer pill.
+/// Page dots; the active one grows into a longer pill. Each dot is a
+/// button (44 px to tap) that opens its page, and a small "Next" arrow on
+/// the right goes on one page (not on the last page).
 class _PageDots extends StatelessWidget {
-  const _PageDots({required this.count, required this.index});
+  const _PageDots({
+    required this.count,
+    required this.index,
+    required this.onTap,
+    required this.onNext,
+  });
 
   final int count;
   final int index;
+  final ValueChanged<int> onTap;
+  final VoidCallback onNext;
+
+  static const double tapSize = 44;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final duration = AppMotion.of(context, AppMotion.medium);
+    final last = index >= count - 1;
 
-    return Semantics(
+    final dots = Semantics(
+      key: const ValueKey('page-dots'),
       label: 'Page ${index + 1} of $count',
-      excludeSemantics: true,
+      container: true,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < count; i++)
-            AnimatedContainer(
-              duration: duration,
-              curve: AppMotion.spring,
-              width: i == index ? 22 : 6,
-              height: 6,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: i == index ? palette.blush : palette.border,
-                borderRadius: BorderRadius.circular(3),
+            Semantics(
+              button: true,
+              selected: i == index,
+              label: 'Go to page ${i + 1}',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (i != index) AppHaptics.selection();
+                  onTap(i);
+                },
+                child: SizedBox(
+                  // A 44 px tap area around a small dot.
+                  width: i == index ? 34 : 18,
+                  height: tapSize,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: duration,
+                      curve: AppMotion.spring,
+                      width: i == index ? 22 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == index ? palette.blush : palette.border,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
       ),
+    );
+
+    // The arrow's space is kept on the last page, so the dots never jump;
+    // the same space on the left keeps the dots centred.
+    final next = AnimatedOpacity(
+      opacity: last ? 0 : 1,
+      duration: duration,
+      child: IgnorePointer(
+        ignoring: last,
+        child: ExcludeSemantics(
+          excluding: last,
+          child: SizedBox.square(
+            dimension: tapSize,
+            child: IconButton(
+              key: const ValueKey('onboarding-next'),
+              tooltip: 'Next',
+              onPressed: onNext,
+              padding: EdgeInsets.zero,
+              icon: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: palette.softFill,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(AppIcons.arrowRight, size: 16, color: palette.text),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Row(
+      children: [
+        const SizedBox(width: tapSize),
+        Expanded(child: Center(child: dots)),
+        next,
+      ],
     );
   }
 }
