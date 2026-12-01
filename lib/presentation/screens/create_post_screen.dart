@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/ai_text.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_spacing.dart';
@@ -10,11 +11,12 @@ import '../../core/utils/content_filter.dart';
 import '../../core/utils/haptics.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/post_repository.dart';
-import '../widgets/adaptive.dart';
+import '../providers/app_settings.dart';
 import '../widgets/content_width.dart';
+import '../widgets/kinder_words.dart';
 import '../widgets/looma_button.dart';
 import '../widgets/ios.dart';
-import 'help_screen.dart';
+import '../widgets/support_sheet.dart';
 import '../../core/theme/app_icons.dart';
 import '../widgets/quick_exit_button.dart';
 
@@ -45,6 +47,10 @@ class CreatePostScreen extends StatefulWidget {
       'Your name is never shown. You get a random alias for this '
       'discussion only.';
 
+  /// The text has words Looma does not allow.
+  static const String respectful =
+      'Please keep it respectful. Remove any abusive words and try again.';
+
   /// The gentle line when she taps Post before choosing a category.
   static const String chooseCategory = 'Choose a category';
 
@@ -64,6 +70,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final _contentController = TextEditingController();
   late String? _categoryId = widget.initialCategoryId;
   String? _error;
+
+  /// Kinder words were put in the fields: a quiet note under the form.
+  bool _kinderUsed = false;
   bool _isPosting = false;
 
   /// She tapped Post without a category: a gentle hint under "Category".
@@ -176,9 +185,48 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
     final all = [title, content, if (_isPoll) ..._optionTexts].join(' ');
     if (ContentFilter.isDisrespectful(all)) {
-      return 'Please keep it respectful. Remove any abusive words and try again.';
+      return CreatePostScreen.respectful;
     }
     return null;
+  }
+
+  /// The text has words Looma does not allow. Distress comes first: the
+  /// "Are you okay?" sheet, and nothing goes to the AI. Otherwise, with AI
+  /// on, Kinder words can suggest a kinder way to say it. Nothing is posted
+  /// here: she reads it, can edit it, and taps Post herself (checked again
+  /// then).
+  Future<void> _notRespectful(String title, String content) async {
+    if (ContentFilter.suggestsDistress('$title $content')) {
+      final choice = await showSupportSheet(context, canPostAnyway: false);
+      if (!mounted) return;
+      setState(() => _error = CreatePostScreen.respectful);
+      if (choice == SupportChoice.getHelp) openGetHelp(context);
+      return;
+    }
+    // Polls: the answers are not sent to the AI, so no suggestion.
+    if (_isPoll || !AppSettings.aiOn(context)) {
+      setState(() => _error = CreatePostScreen.respectful);
+      return;
+    }
+    final kinder = await offerKinderWords(
+      context,
+      title: title,
+      content: content,
+    );
+    if (!mounted) return;
+    if (kinder == null) {
+      setState(() => _error = CreatePostScreen.respectful);
+      return;
+    }
+    String clip(String s, int max) => s.length <= max ? s : s.substring(0, max);
+    setState(() {
+      if (kinder.title.isNotEmpty) {
+        _titleController.text = clip(kinder.title, _maxTitle);
+      }
+      _contentController.text = clip(kinder.content, _maxContent);
+      _error = null;
+      _kinderUsed = true;
+    });
   }
 
   Future<void> _publish() async {
@@ -203,23 +251,23 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
 
     final problem = _validate(title, content);
+    if (problem == CreatePostScreen.respectful) {
+      await _notRespectful(title, content);
+      return;
+    }
     if (problem != null) {
       setState(() => _error = problem);
       return;
     }
 
     if (ContentFilter.suggestsDistress('$title $content')) {
-      final choice = await _showSupportSheet();
+      final choice = await showSupportSheet(context);
       if (!mounted) return;
-      if (choice == _SupportChoice.getHelp) {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const HelpScreen(showBackButton: true),
-          ),
-        );
+      if (choice == SupportChoice.getHelp) {
+        openGetHelp(context);
         return;
       }
-      if (choice != _SupportChoice.postAnyway) return;
+      if (choice != SupportChoice.postAnyway) return;
     }
 
     setState(() {
@@ -253,28 +301,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       _isPosting = false;
       _error = message;
     });
-  }
-
-  /// Shown before posting when the text sounds like the writer is struggling.
-  /// Cupertino action sheet on iPhone, Material sheet on Android.
-  Future<_SupportChoice?> _showSupportSheet() {
-    return showOptionsSheet<_SupportChoice>(
-      context,
-      title: 'Are you okay?',
-      message:
-          'What you wrote sounds heavy. You can still post it, but talking to '
-          'someone right now may help. The people on these lines are there '
-          'to listen.',
-      options: const [
-        SheetOption(
-          value: _SupportChoice.getHelp,
-          label: 'See who I can call',
-          isDefault: true,
-        ),
-        SheetOption(value: _SupportChoice.postAnyway, label: 'Post anyway'),
-      ],
-      cancelLabel: 'Keep editing',
-    );
   }
 
   /// 2 to 4 answer fields, with Add and remove.
@@ -489,6 +515,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             ),
                           ),
                         ),
+                      ] else if (_kinderUsed) ...[
+                        // Not a snackbar: it would cover the Post button.
+                        const SizedBox(height: AppSpacing.sm),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            AiText.kinderUsedPost,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -640,5 +678,3 @@ class _CategoryChip extends StatelessWidget {
     );
   }
 }
-
-enum _SupportChoice { getHelp, postAnyway }

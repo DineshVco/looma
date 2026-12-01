@@ -65,6 +65,25 @@ class AiText {
       'Please remove personal details before sending.';
   static const String keepRespectful = 'Please keep it respectful.';
 
+  // ───────── Kinder words ─────────
+  static const String kinderName = 'Kinder words';
+  static const String kinderTitle = 'Say it more kindly?';
+  static const String kinderMessage =
+      "Some words here are not allowed on Looma. Looma's AI can suggest a "
+      'kinder way to say the same thing.';
+  static const String kinderSuggest = 'Suggest kinder words';
+  static const String kinderSelf = "I'll edit it myself";
+  static const String kinderLoading = 'Finding kinder words';
+  static const String yourWords = 'Your words';
+  static const String kinderVersion = 'Kinder version';
+  static const String useThis = 'Use this';
+  static const String tryAgain = 'Try again';
+  static const String editMyself = 'Edit myself';
+
+  /// After "Use this": nothing is posted until she taps Post herself.
+  static const String kinderUsedPost =
+      'Kinder words added. Read them, change anything, then tap Post.';
+
   static String offline(String feature) =>
       "You're offline. $feature needs the internet.";
 

@@ -18,6 +18,8 @@ import '../widgets/category_label.dart';
 import '../widgets/comment_composer.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/content_width.dart';
+import '../widgets/kinder_words.dart';
+import '../widgets/support_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/poll_view.dart';
 import '../widgets/living_cat.dart';
@@ -147,10 +149,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     if (text.isEmpty) return;
 
     if (ContentFilter.isDisrespectful(text)) {
-      _showMessage(
-        'Please keep it respectful. Remove any abusive words '
-        'and try again.',
-      );
+      await _notRespectful(text);
       return;
     }
 
@@ -175,6 +174,47 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  static const String _respectful =
+      'Please keep it respectful. Remove any abusive words and try again.';
+
+  /// The reply has words Looma does not allow. Same as a new post:
+  /// distress first ("Are you okay?", no AI), then Kinder words when AI is
+  /// on. Nothing is sent here: she reads it, can edit it, and taps Send
+  /// herself (checked again then).
+  Future<void> _notRespectful(String text) async {
+    if (ContentFilter.suggestsDistress(text)) {
+      final choice = await showSupportSheet(context, canPostAnyway: false);
+      if (!mounted) return;
+      if (choice == SupportChoice.getHelp) {
+        openGetHelp(context);
+      } else {
+        _showMessage(_respectful);
+      }
+      return;
+    }
+    if (!AppSettings.aiOn(context)) {
+      _showMessage(_respectful);
+      return;
+    }
+    final kinder = await offerKinderWords(context, content: text);
+    if (!mounted) return;
+    if (kinder == null) {
+      _showMessage(_respectful);
+      return;
+    }
+    final reply =
+        kinder.content.length <= CommentComposer.maxLength
+            ? kinder.content
+            : kinder.content.substring(0, CommentComposer.maxLength);
+    _replyController.value = TextEditingValue(
+      text: reply,
+      selection: TextSelection.collapsed(offset: reply.length),
+    );
+    // No snackbar here: it would cover the Send button. The kinder words
+    // are simply in the box, ready for her to read and change.
+    _replyFocus.requestFocus();
   }
 
   // ───────────────────────── "Me too" ─────────────────────────

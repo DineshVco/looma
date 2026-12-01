@@ -18,6 +18,9 @@ class CommentComposer extends StatelessWidget {
     this.hintText = 'Write a kind reply',
   });
 
+  /// Longest reply.
+  static const int maxLength = 2000;
+
   final TextEditingController controller;
 
   /// e.g. "Reply as Quiet Fox".
@@ -77,7 +80,7 @@ class CommentComposer extends StatelessWidget {
                       focusNode: focusNode,
                       minLines: 1,
                       maxLines: 4,
-                      maxLength: 2000,
+                      maxLength: maxLength,
                       textCapitalization: TextCapitalization.sentences,
                       // Rounded pill field.
                       decoration: InputDecoration(
