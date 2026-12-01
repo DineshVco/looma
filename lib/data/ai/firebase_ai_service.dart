@@ -24,46 +24,43 @@ class FirebaseAiService implements AiService {
   // Made on first use, so starting the app never waits for the AI.
   FirebaseAI? _made;
 
-  /// Whether App Check is really set up for this platform. On the web it
-  /// needs a reCAPTCHA site key (AiConfig.recaptchaSiteKey); on phones it
-  /// must have started. Until then no App Check token is sent: a token
-  /// from an app not registered in the console gets a 401 ("Firebase App
-  /// Check token is invalid") and breaks every answer.
+  /// Whether App Check is set up for this platform: on the web it needs
+  /// the reCAPTCHA Enterprise site key (AiConfig.recaptchaSiteKey); on
+  /// every platform it must have started.
   static bool appCheckConfigured({
     required bool isWeb,
     required String recaptchaSiteKey,
     required bool started,
   }) => started && (!isWeb || recaptchaSiteKey.trim().isNotEmpty);
 
-  /// True for Firebase's "App Check token is invalid" (and similar) errors.
-  static bool isAppCheckError(Object error) {
-    final text =
-        (error is AiException ? error.detail : '$error').toLowerCase();
-    return text.contains('app check') || text.contains('appcheck');
-  }
-
-  /// App Check goes with the requests only if it is configured for this
-  /// platform AND really gives a token on this device. firebase_ai does
-  /// not catch App Check errors, so a broken App Check (while enforcement
-  /// is off) would otherwise break every answer.
+  /// App Check is ENFORCED for AI Logic, so the token goes with every
+  /// request: a fresh limited-use token each time, as Firebase's AI Logic
+  /// docs recommend (a stolen token cannot be replayed).
   ///
-  /// firebase_ai keeps one FirebaseAI per app, so the App Check choice is
-  /// set on that instance every time it is made here (an older instance
-  /// could carry App Check from before).
+  /// Waits for App Check to start first (main.dart starts it without
+  /// waiting). On the web, if it could not start, nothing is sent (it
+  /// would only get a 401) and the next request tries again.
+  ///
+  /// firebase_ai keeps one FirebaseAI per app, made only here.
   Future<FirebaseAI> _ai() async {
     final given = _given;
     if (given != null) return given;
     final made = _made;
     if (made != null) return made;
-    final use =
-        appCheckConfigured(
-          isWeb: kIsWeb,
-          recaptchaSiteKey: AiConfig.recaptchaSiteKey,
-          started: appCheckStarted,
-        ) &&
-        await tryAppCheckToken() != null;
+    final use = appCheckConfigured(
+      isWeb: kIsWeb,
+      recaptchaSiteKey: AiConfig.recaptchaSiteKey,
+      started: await startAppCheck(),
+    );
+    if (kIsWeb && !use) {
+      throw const AiException(AiErrorKind.failed, 'App Check not started');
+    }
     return _made =
-        FirebaseAI.googleAI()
+        FirebaseAI.googleAI(
+            appCheck: use ? FirebaseAppCheck.instance : null,
+            auth: FirebaseAuth.instance,
+            useLimitedUseAppCheckTokens: use,
+          )
           ..appCheck = use ? FirebaseAppCheck.instance : null
           ..auth = FirebaseAuth.instance;
   }
@@ -173,11 +170,8 @@ class FirebaseAiService implements AiService {
   }
 
   /// One request with a JSON answer (structured output). Every error comes
-  /// out as an [AiException].
-  ///
-  /// If Firebase still rejects the App Check token (for example the app is
-  /// not registered in the console yet), App Check is dropped for the rest
-  /// of this session and the request is tried once more without it.
+  /// out as an [AiException] (an App Check 401 too: "Something went
+  /// wrong").
   Future<Map<String, Object?>> _json({
     required String system,
     required Schema schema,
@@ -187,31 +181,6 @@ class FirebaseAiService implements AiService {
     if (!AiConfig.enabled) {
       throw const AiException(AiErrorKind.disabled);
     }
-    Future<Map<String, Object?>> send() => _send(
-      system: system,
-      schema: schema,
-      prompt: prompt,
-      temperature: temperature,
-    );
-    try {
-      return await send();
-    } on AiException catch (e) {
-      final made = _made;
-      if (made == null || made.appCheck == null || !isAppCheckError(e)) {
-        rethrow;
-      }
-      debugPrint('App Check rejected; trying again without it: ${e.detail}');
-      made.appCheck = null;
-      return send();
-    }
-  }
-
-  Future<Map<String, Object?>> _send({
-    required String system,
-    required Schema schema,
-    required List<Content> prompt,
-    required double temperature,
-  }) async {
     try {
       final model = (await _ai()).generativeModel(
         model: AiConfig.model,

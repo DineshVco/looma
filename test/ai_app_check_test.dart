@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:firebase_ai/firebase_ai.dart' show ServerException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:women_community_support/core/constants/ai_text.dart';
+import 'package:women_community_support/data/ai/ai_config.dart';
 import 'package:women_community_support/data/ai/ai_service.dart';
 import 'package:women_community_support/data/ai/buddy_desk.dart';
 import 'package:women_community_support/data/ai/fake_ai_service.dart';
@@ -145,17 +146,48 @@ void main() {
       );
     });
 
-    test('the 401 is recognised, and shown as a simple message', () {
-      final e = ServerException(_appCheck401);
-      expect(FirebaseAiService.isAppCheckError(e), isTrue);
-      expect(FirebaseAiService.isAppCheckError(AiException.from(e)), isTrue);
-      expect(
-        FirebaseAiService.isAppCheckError(ServerException('429 quota')),
-        isFalse,
-      );
-      final kind = AiException.from(e).kind;
+    test('the 401 is shown as a simple message', () {
+      final kind = AiException.from(ServerException(_appCheck401)).kind;
       expect(kind, AiErrorKind.failed);
       expect(AiText.forError(kind, 'Looma Guide'), AiText.failed);
+    });
+
+    test('web: the Fraud Defense (reCAPTCHA Enterprise) site key is set', () {
+      expect(
+        AiConfig.recaptchaSiteKey,
+        '6LcndTsuAAAAADZxcgQdYP7dybG4WcJE8m4c5G6w',
+      );
+      // So on the web App Check counts as set up once it has started.
+      expect(
+        FirebaseAiService.appCheckConfigured(
+          isWeb: true,
+          recaptchaSiteKey: AiConfig.recaptchaSiteKey,
+          started: true,
+        ),
+        isTrue,
+      );
+    });
+
+    // These need a real browser and Firebase to run, so the wiring is
+    // checked in the source: Enterprise (not v3) on the web, and a
+    // limited-use token with every AI request.
+    test('reCAPTCHA Enterprise on the web, never reCAPTCHA v3', () {
+      final src = File('lib/core/security/app_check.dart').readAsStringSync();
+      expect(
+        src,
+        contains('ReCaptchaEnterpriseProvider(AiConfig.recaptchaSiteKey)'),
+      );
+      expect(src, isNot(contains('ReCaptchaV3Provider')));
+    });
+
+    test('App Check goes to FirebaseAI with limited-use tokens', () {
+      final src = File(
+        'lib/data/ai/firebase_ai_service.dart',
+      ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+      expect(src, contains('FirebaseAI.googleAI( appCheck: use ?'));
+      expect(src, contains('useLimitedUseAppCheckTokens: use'));
+      // It waits for App Check to start before the first request.
+      expect(src, contains('started: await startAppCheck()'));
     });
   });
 
@@ -225,25 +257,28 @@ void main() {
       expect(desk.on, isFalse);
     });
 
-    test('a database error: logged, and Buddy goes on to the next post', () async {
-      final store = _Store()..hasReplyError = StateError('permission-denied');
-      final desk = _desk(
-        FakeAiService(
-          buddyAnswer: const BuddyAnswer(reply: 'Thank you for sharing.'),
-        ),
-        store,
-      );
-      desk.start();
-      store.posts.add([_post('p1', title: 'First')]);
-      await _settle();
-      expect(desk.log.single.text, AiText.logFailed('First'));
+    test(
+      'a database error: logged, and Buddy goes on to the next post',
+      () async {
+        final store = _Store()..hasReplyError = StateError('permission-denied');
+        final desk = _desk(
+          FakeAiService(
+            buddyAnswer: const BuddyAnswer(reply: 'Thank you for sharing.'),
+          ),
+          store,
+        );
+        desk.start();
+        store.posts.add([_post('p1', title: 'First')]);
+        await _settle();
+        expect(desk.log.single.text, AiText.logFailed('First'));
 
-      store.hasReplyError = null;
-      store.posts.add([_post('p2', title: 'Second')]);
-      await _settle();
-      expect(desk.log.first.text, AiText.logReplied('Second'));
-      expect(store.replies.keys, ['p2']);
-      desk.dispose();
-    });
+        store.hasReplyError = null;
+        store.posts.add([_post('p2', title: 'Second')]);
+        await _settle();
+        expect(desk.log.first.text, AiText.logReplied('Second'));
+        expect(store.replies.keys, ['p2']);
+        desk.dispose();
+      },
+    );
   });
 }

@@ -5,46 +5,44 @@ import '../../data/ai/ai_config.dart';
 
 /// Starts Firebase App Check, so only the real Looma app can use the AI.
 ///
-/// Enforcement is OFF in the Firebase console until App Check works on the
-/// iPhone web build; until then a missing or failing token changes
-/// nothing. Never throws: App Check must never stop the app from starting.
+/// App Check is ENFORCED for Firebase AI Logic in the console: an AI
+/// request without a valid token gets a 401. So the AI waits for this to
+/// finish before its first request (see FirebaseAiService).
 ///
-/// - Web: reCAPTCHA v3 (needs AiConfig.recaptchaSiteKey; skipped while it
-///   is empty).
+/// - Web: reCAPTCHA Enterprise (Fraud Defense), with
+///   AiConfig.recaptchaSiteKey. Both web apps are registered in the console.
 /// - Android: Play Integrity; the debug provider in debug builds (the
 ///   emulator). The debug token is printed in the log once; add it in the
 ///   console under App Check → Apps → Manage debug tokens.
 /// - iPhone app: App Attest (DeviceCheck on older phones); debug provider
 ///   in debug builds.
-Future<void> startAppCheck() async {
-  if (kIsWeb && AiConfig.recaptchaSiteKey.isEmpty) return;
-  try {
-    await _activate();
-    appCheckStarted = true;
-  } catch (e) {
-    debugPrint('App Check did not start: $e');
-  }
-}
+///
+/// Started once: later calls wait for the same start. If it fails, the
+/// next call tries again. Never throws: App Check must never stop the app
+/// from starting. True if App Check is running.
+Future<bool> startAppCheck() => _starting ??= _start();
+
+Future<bool>? _starting;
 
 /// True once App Check has started on this device.
 bool appCheckStarted = false;
 
-/// An App Check token, or null if App Check is not started or not working
-/// (for example an Android debug token not yet added in the console).
-Future<String?> tryAppCheckToken() async {
-  if (!appCheckStarted) return null;
+Future<bool> _start() async {
+  if (kIsWeb && AiConfig.recaptchaSiteKey.trim().isEmpty) return false;
   try {
-    return await FirebaseAppCheck.instance.getToken().timeout(
-      const Duration(seconds: 5),
-    );
+    await _activate();
+    appCheckStarted = true;
+    return true;
   } catch (e) {
-    debugPrint('No App Check token: $e');
-    return null;
+    debugPrint('App Check did not start: $e');
+    _starting = null; // try again on the next AI request
+    return false;
   }
 }
 
 Future<void> _activate() => FirebaseAppCheck.instance.activate(
-  webProvider: kIsWeb ? ReCaptchaV3Provider(AiConfig.recaptchaSiteKey) : null,
+  webProvider:
+      kIsWeb ? ReCaptchaEnterpriseProvider(AiConfig.recaptchaSiteKey) : null,
   androidProvider:
       kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
   appleProvider:

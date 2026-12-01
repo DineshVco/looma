@@ -42,8 +42,10 @@ class AiConfig {
   /// How long to wait for an answer before giving up.
   static const Duration timeout = Duration(seconds: 20);
 
-  /// reCAPTCHA v3 site key for App Check on the web. A site key is public
-  /// (it is not the Gemini key). Leave it empty until it is made in the
-  /// reCAPTCHA admin console; App Check on the web is skipped while empty.
-  static const String recaptchaSiteKey = '';
+  /// reCAPTCHA Enterprise (Fraud Defense) site key for App Check on the
+  /// web, registered in the Firebase console for both web apps. A site key
+  /// is public (it is not the Gemini key). App Check is enforced for AI
+  /// Logic, so on the web every AI request needs it.
+  static const String recaptchaSiteKey =
+      '6LcndTsuAAAAADZxcgQdYP7dybG4WcJE8m4c5G6w';
 }
