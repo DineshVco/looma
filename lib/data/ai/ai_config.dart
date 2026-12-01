@@ -1,0 +1,40 @@
+/// Settings for the AI demo features (FYP2). The only place the Gemini
+/// model name lives.
+///
+/// The AI runs through Firebase AI Logic with the Gemini Developer API on
+/// the free tier. There is no API key in the app: Firebase keeps it on
+/// Google's side.
+class AiConfig {
+  AiConfig._();
+
+  /// The one switch for all AI features. When false, every AI entry point
+  /// is hidden and the app works exactly as before.
+  ///
+  /// Default on for the demo. To build without AI (for example if the
+  /// booth Wi-Fi is bad): `flutter build web --dart-define=LOOMA_AI=false`.
+  static const bool enabled = bool.fromEnvironment(
+    'LOOMA_AI',
+    defaultValue: true,
+  );
+
+  /// The Gemini model. A Flash-Lite model: on the free tier it allows many
+  /// more requests a day than Flash. If the Firebase console (AI Logic)
+  /// shows a newer Flash or Flash-Lite model for the free tier, change it
+  /// here only.
+  static const String model = 'gemini-3.5-flash-lite';
+
+  /// Longest message she can type to the AI.
+  static const int maxInputChars = 300;
+
+  /// Longest chat (her message + the answer = one turn). After this the
+  /// chat starts fresh.
+  static const int maxTurns = 8;
+
+  /// How long to wait for an answer before giving up.
+  static const Duration timeout = Duration(seconds: 20);
+
+  /// reCAPTCHA v3 site key for App Check on the web. A site key is public
+  /// (it is not the Gemini key). Leave it empty until it is made in the
+  /// reCAPTCHA admin console; App Check on the web is skipped while empty.
+  static const String recaptchaSiteKey = '';
+}

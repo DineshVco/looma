@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -6,9 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'core/security/app_check.dart';
 import 'core/security/app_lock.dart';
 import 'core/security/secure_store.dart';
 import 'core/theme/app_theme.dart';
+import 'data/ai/ai_config.dart';
+import 'data/ai/ai_service.dart';
+import 'data/ai/firebase_ai_service.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/content_library.dart';
 import 'data/microcopy.dart';
@@ -89,6 +95,8 @@ class LoomaServices {
           webExperimentalForceLongPolling: true,
         );
       }
+      // Only the real app may use the AI. Never blocks start-up.
+      if (AiConfig.enabled) unawaited(startAppCheck());
     });
     // Saved on the phone: dark mode, Gentle mode, Reduce motion.
     final theme = ThemeProvider.load();
@@ -136,6 +144,8 @@ class LoomaRoot extends StatelessWidget {
         // Shared repositories: every screen reads and writes through them.
         Provider<PostRepository>(create: (_) => PostRepository()),
         Provider<ChatRepository>(create: (_) => ChatRepository()),
+        // AI demo features talk only to this interface.
+        Provider<AiService>(create: (_) => FirebaseAiService()),
         Provider<SafetyPlanStore>.value(value: s.safetyPlan),
         Provider<MoodStore>.value(value: s.moodLog),
         Provider<JournalStore>.value(value: s.journal),

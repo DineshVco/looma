@@ -49,6 +49,8 @@ dependencies:
   cryptography: ^2.9.0
   http: ^1.6.0
   phosphor_flutter: ^2.1.0
+  firebase_ai: ^2.3.0
+  firebase_app_check: ^0.3.2+10
 
 
 

@@ -2,7 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/ai_text.dart';
 import '../../core/constants/connect.dart';
+import '../../data/ai/ai_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
@@ -769,6 +771,22 @@ class SettingsSection extends StatelessWidget {
             ),
           ],
         ),
+        // Hidden when AI is switched off in code (AiConfig.enabled).
+        if (AiConfig.enabled) ...[
+          const SizedBox(height: AppSpacing.lg),
+          GroupedSection(
+            header: AiText.settingsHeader,
+            children: [
+              GroupedSwitchRow(
+                icon: AppIcons.sparkle,
+                title: AiText.settingTitle,
+                subtitle: AiText.settingSubtitle,
+                value: settings.aiFeatures,
+                onChanged: settings.setAiFeatures,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
