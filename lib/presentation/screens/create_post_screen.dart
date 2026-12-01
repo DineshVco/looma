@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -51,8 +52,9 @@ class CreatePostScreen extends StatefulWidget {
   static const String respectful =
       'Please keep it respectful. Remove any abusive words and try again.';
 
-  /// The gentle line when she taps Post before choosing a category.
-  static const String chooseCategory = 'Choose a category';
+  /// The gentle line, right above the Post button, when she taps Post
+  /// before choosing a category.
+  static const String chooseCategory = 'Pick a category';
 
   /// A counter (such as 0/120) shows only from this share of the limit.
   static const double counterFrom = 0.8;
@@ -232,9 +234,21 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Future<void> _publish() async {
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
+    // Never what she wrote: only whether the form is complete.
+    if (kDebugMode) {
+      debugPrint(
+        'CreatePost: Post tapped (category: ${_categoryId != null}, '
+        'ready: $_ready, posting: $_isPosting)',
+      );
+    }
+    // The Post area keeps the keyboard open while the finger is down (see
+    // build); close it now that the tap has landed.
+    FocusManager.instance.primaryFocus?.unfocus();
 
-    // No category yet: a gentle nudge, and the chips scroll into view.
+    // No category yet: a gentle nudge next to the Post button, a buzz, and
+    // the chips scroll into view.
     if (_categoryId == null) {
+      AppHaptics.warning();
       setState(() {
         _askCategory = true;
         _error = null;
@@ -256,6 +270,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       return;
     }
     if (problem != null) {
+      AppHaptics.warning();
       setState(() => _error = problem);
       return;
     }
@@ -412,31 +427,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         key: _categoryKey,
                         style: theme.textTheme.labelLarge,
                       ),
-                      if (_askCategory && _categoryId == null) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Semantics(
-                          liveRegion: true,
-                          child: Row(
-                            key: const ValueKey('choose-category'),
-                            children: [
-                              Icon(
-                                AppIcons.arrowUp,
-                                size: 14,
-                                color: palette.textSecondary,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  CreatePostScreen.chooseCategory,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: palette.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
                         spacing: AppSpacing.sm,
@@ -504,18 +494,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           alignLabelWithHint: true,
                         ),
                       ),
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: palette.danger,
-                            ),
-                          ),
-                        ),
-                      ] else if (_kinderUsed) ...[
+                      if (_error == null && _kinderUsed) ...[
                         // Not a snackbar: it would cover the Post button.
                         const SizedBox(height: AppSpacing.sm),
                         Semantics(
@@ -532,36 +511,111 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenHorizontal,
-                  AppSpacing.sm,
-                  AppSpacing.screenHorizontal,
-                  AppSpacing.md,
-                ),
-                // Faded until a category, a title and a story are there
-                // (still tappable: it then says what is missing, gently).
-                child: Semantics(
-                  hint:
-                      ready
-                          ? null
-                          : _isPoll
-                          ? 'Needs a category, a question and 2 answers'
-                          : 'Needs a category, a title and a story',
-                  child: AnimatedOpacity(
-                    key: const ValueKey('post-button'),
-                    opacity: ready || _isPosting ? 1 : 0.4,
-                    duration: AppMotion.of(context, AppMotion.fast),
-                    child: LoomaButton.primary(
-                      label: 'Post',
-                      loading: _isPosting,
-                      onPressed: _publish,
-                    ),
+              // Counts as "inside" the text fields: on phone browsers a touch
+              // outside a field closes the keyboard as soon as the finger
+              // goes down. The page then resizes and the Post button jumps
+              // down mid-tap, so the browser drops the tap ("Post does
+              // nothing"). Here the keyboard stays until the tap lands, and
+              // _publish closes it.
+              TextFieldTapRegion(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.sm,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.md,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // What is missing, right above the button, so it is
+                      // seen even on a small phone with the keyboard open.
+                      if (_askCategory && _categoryId == null)
+                        _NearPost(
+                          key: const ValueKey('choose-category'),
+                          icon: AppIcons.arrowUp,
+                          text: CreatePostScreen.chooseCategory,
+                          color: palette.textSecondary,
+                        )
+                      else if (_error != null)
+                        _NearPost(
+                          key: const ValueKey('post-error'),
+                          text: _error!,
+                          color: palette.danger,
+                        ),
+                      // Faded until a category, a title and a story are
+                      // there (still tappable: it then says what is
+                      // missing, gently).
+                      Semantics(
+                        hint:
+                            ready
+                                ? null
+                                : _isPoll
+                                ? 'Needs a category, a question and 2 answers'
+                                : 'Needs a category, a title and a story',
+                        child: AnimatedOpacity(
+                          key: const ValueKey('post-button'),
+                          opacity: ready || _isPosting ? 1 : 0.4,
+                          duration: AppMotion.of(context, AppMotion.fast),
+                          child: LoomaButton.primary(
+                            label: 'Post',
+                            loading: _isPosting,
+                            onPressed: _publish,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One short line right above the Post button: what is missing, or why it
+/// could not post. Read out by screen readers when it appears.
+class _NearPost extends StatelessWidget {
+  const _NearPost({
+    super.key,
+    required this.text,
+    required this.color,
+    this.icon,
+  });
+
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (icon != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Icon(icon, size: 14, color: color),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(
+                text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: color),
+              ),
+            ),
+          ],
         ),
       ),
     );
