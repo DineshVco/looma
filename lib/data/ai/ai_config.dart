@@ -24,10 +24,13 @@ class AiConfig {
   static const String model = 'gemini-3.5-flash-lite';
 
   /// The free-tier requests-per-day limit for [model], as Google AI Studio
-  /// shows it for this project (aistudio.google.com/rate-limit). Unknown
-  /// until someone checks: then the Buddy desk shows e.g. "12 of 500".
-  /// It is never guessed.
-  static const int? dailyRequestLimit = null;
+  /// shows it for this project (aistudio.google.com/rate-limit). Checked
+  /// there by the team; the Buddy desk shows e.g. "12 of 500". If AI Studio
+  /// shows a different number, change it here and in AiText.planNote.
+  static const int dailyRequestLimit = 500;
+
+  /// The free-tier requests-per-minute limit, from the same page.
+  static const int minuteRequestLimit = 15;
 
   /// Longest message she can type to the AI.
   static const int maxInputChars = 300;

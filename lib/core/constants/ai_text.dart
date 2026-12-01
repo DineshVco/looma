@@ -132,9 +132,13 @@ class AiText {
       limit == null ? '$count' : '$count of $limit';
   static const String usageNote =
       'Counted on this device only (Looma Guide, Kinder words and Buddy). '
-      "Google's daily limit is shared by every phone using Looma; see the "
-      'total in Google AI Studio → Rate limit. Resets at midnight Pacific '
-      'time (4 pm in Malaysia; 3 pm from March to early November).';
+      'See the total for every phone in Google AI Studio → Rate limit.';
+
+  /// The free plan's limits (AiConfig.dailyRequestLimit and
+  /// minuteRequestLimit), shown on the Buddy desk.
+  static const String planNote =
+      'Free plan: 500 AI requests a day and 15 a minute, shared by everyone. '
+      'Resets at 4 pm Malaysia time.';
   static String logReplied(String title) => 'Replied to: $title';
   static String logHelpLines(String title) => 'Sent help lines to: $title';
   static String logFlagged(String title) => 'Flagged for review: $title';

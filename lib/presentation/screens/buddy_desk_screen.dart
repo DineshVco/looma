@@ -204,7 +204,9 @@ class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
                             ),
                             if (_usage case final usage?) ...[
                               GroupedSection(
-                                footer: AiText.usageNote,
+                                footer:
+                                    '${AiText.planNote}\n\n'
+                                    '${AiText.usageNote}',
                                 children: [
                                   GroupedRow(
                                     icon: AppIcons.sparkle,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:women_community_support/core/constants/ai_text.dart';
 import 'package:women_community_support/core/theme/app_theme.dart';
+import 'package:women_community_support/data/ai/ai_config.dart';
 import 'package:women_community_support/data/ai/ai_service.dart';
 import 'package:women_community_support/data/ai/ai_usage.dart';
 import 'package:women_community_support/data/ai/buddy_desk.dart';
@@ -155,16 +156,29 @@ void main() {
       );
       await tester.pump();
       expect(find.text(AiText.usageTitle), findsOneWidget);
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text(AiText.usageNote), findsOneWidget);
+      expect(find.text('0 of 500'), findsOneWidget);
+      expect(find.textContaining(AiText.planNote), findsOneWidget);
+      expect(find.textContaining(AiText.usageNote), findsOneWidget);
 
       await tester.runAsync(() async {
         await usage.record();
         await usage.record();
       });
       await tester.pump();
-      expect(find.text('2'), findsOneWidget);
-      expect(AiText.usageValue(12, 500), '12 of 500');
+      expect(find.text('2 of 500'), findsOneWidget);
+      expect(AiText.usageValue(12, null), '12');
+    });
+
+    test('the free plan note matches AiConfig', () {
+      expect(AiConfig.dailyRequestLimit, 500);
+      expect(AiConfig.minuteRequestLimit, 15);
+      expect(
+        AiText.planNote,
+        'Free plan: 500 AI requests a day and 15 a minute, shared by '
+        'everyone. Resets at 4 pm Malaysia time.',
+      );
+      expect(AiText.planNote, contains('${AiConfig.dailyRequestLimit} AI'));
+      expect(AiText.planNote, contains('${AiConfig.minuteRequestLimit} a'));
     });
   });
 

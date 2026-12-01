@@ -46,10 +46,10 @@ The AI is told never to diagnose, never to give medicine doses, never to give le
 
 ## Limits
 
-- The free tier has a daily request limit for the whole project. It is shown in Google AI Studio and resets at midnight Pacific time. *(Daily limit for this project: ____ requests per day, from AI Studio → Rate limit.)*
+- The free plan allows **500 AI requests a day** and **15 a minute**, shared by everyone using Looma (the limit is for the whole project, not per phone). These numbers are shown in Google AI Studio → Rate limit. The daily count resets at midnight Pacific time, which is 4 pm Malaysia time (3 pm from March to early November, while the US uses summer time).
 - A low per-user rate limit is set in Firebase, so one visitor cannot use up the quota.
 - Buddy uses **one** AI request per post, and at most 1 reply every 20 seconds and 30 an hour.
-- The Buddy desk shows how many AI requests this device has made today.
+- The Buddy desk shows how many AI requests this device has made today (for example "12 of 500") and the note "Free plan: 500 AI requests a day and 15 a minute, shared by everyone. Resets at 4 pm Malaysia time."
 - If the limit is reached, the app says "… is busy right now. Please try again in a minute." and keeps working.
 
 ## Future work
