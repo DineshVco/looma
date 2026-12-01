@@ -23,6 +23,48 @@ class AiText {
   /// The little tag next to an AI feature's name.
   static const String tag = 'AI';
 
+  // ───────── Looma Guide ─────────
+  // Not "Ask Looma": "Ask Looma Team" (the human team) already exists.
+  static const String guideName = 'Looma Guide';
+  static const String guideSubtitle =
+      "Quick answers from Looma's guides and help lines";
+  static const String guideLink = "Can't find it? Ask Looma Guide";
+  static const String guideEmpty =
+      'Ask me about Looma, the guides or where to get help.';
+  static const List<String> guideSuggestions = [
+    'How do I use Quick exit?',
+    'Who can I call about abuse?',
+    'Tips for exam stress',
+    'Is my journal private?',
+  ];
+  static const String guideHint = 'Ask Looma Guide';
+  static const String send = 'Send';
+  static const String startFresh = "Let's start fresh";
+  static const String chatFull =
+      "That's a long chat. Start fresh to ask something new.";
+  static const String thinking = 'Looma Guide is thinking';
+  static const String openGuides = 'Open the Guides library';
+
+  /// Source chips under an answer.
+  static String guideSource(String title) => 'Guide: $title';
+  static String helpLineSource(String name, String number) =>
+      number.isEmpty ? 'Help line: $name' : 'Help line: $name $number';
+
+  /// Under an answer when the AI thinks she may need a person.
+  static const String talkTitle = 'Want to talk to someone?';
+  static const String talkButton = 'Get help';
+
+  /// Before sending (LOOMA_AI_SPEC 2.4). Distress: the same kind words as
+  /// the "Are you okay?" sheet; nothing is sent to the AI.
+  static const String distressTitle = 'Are you okay?';
+  static const String distressMessage =
+      'What you wrote sounds heavy. Talking to someone right now may help. '
+      'The people on these lines are there to listen.';
+  static const String distressHelp = 'See who I can call';
+  static const String removePersonal =
+      'Please remove personal details before sending.';
+  static const String keepRespectful = 'Please keep it respectful.';
+
   static String offline(String feature) =>
       "You're offline. $feature needs the internet.";
 
