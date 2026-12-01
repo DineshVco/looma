@@ -104,9 +104,11 @@ class _Clock {
   final fake =
       ai ??
       FakeAiService(
-        buddyText:
-            'Thank you for sharing. Try writing who does which part, with '
-            'dates. The guide "When you do all the group work" may help.',
+        buddyAnswer: const BuddyAnswer(
+          reply:
+              'Thank you for sharing. Try writing who does which part, with '
+              'dates. The guide "When you do all the group work" may help.',
+        ),
       );
   final desk = BuddyDesk(
     ai: fake,
@@ -222,9 +224,8 @@ void main() {
       );
       expect(d.desk.log.first.text, AiText.logReplied('Group work'));
       // Only the post's title, text and category went to the AI.
+      // ONE request per post, with only the title, text and category.
       expect(d.ai.calls, [
-        'reviewSuggestion: Group work | Nobody in my group helps. What can I '
-            'do?',
         'buddyReply: Education | Group work | Nobody in my group '
             'helps. What can I do?',
       ]);
@@ -252,8 +253,8 @@ void main() {
       () async {
         final d = _desk(
           ai: FakeAiService(
-            review: const BuddyReview(
-              verdict: BuddyVerdict.remove,
+            buddyAnswer: const BuddyAnswer(
+              needsReview: true,
               reason: 'Selling.',
             ),
           ),
@@ -264,13 +265,16 @@ void main() {
 
         expect(d.store.replies, isEmpty);
         expect(d.store.reports['p1'], AiText.reasonReview);
+        expect(d.ai.calls, hasLength(1)); // the check was the same request
         expect(d.desk.log.first.text, AiText.logFlagged('Cheap bags for sale'));
       },
     );
 
     test('a reply with a banned phrase is not posted', () async {
       final d = _desk(
-        ai: FakeAiService(buddyText: 'Me too! As a woman I get it.'),
+        ai: FakeAiService(
+          buddyAnswer: const BuddyAnswer(reply: 'Me too! As a woman I get it.'),
+        ),
       );
       d.desk.start();
       d.store.posts.add([_post('p1')]);

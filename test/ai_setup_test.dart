@@ -59,12 +59,12 @@ void main() {
       final kinder = await ai.kinderWords(title: 'T', content: 'C');
       expect(kinder.content, isNotEmpty);
       expect(
-        await ai.buddyReply(
+        (await ai.buddyReply(
           title: 'T',
           content: 'C',
           category: 'health',
           knowledge: 'k',
-        ),
+        )).reply,
         isNotEmpty,
       );
       final review = await ai.reviewSuggestion(content: 'C');

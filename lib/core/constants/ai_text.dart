@@ -95,6 +95,14 @@ class AiText {
   static const String buddyOnboarding =
       'Looma Buddy is an AI helper. It is labelled AI.';
 
+  /// Privacy centre ("Who can see what").
+  static const String aiPrivacyTitle = 'AI demo features';
+  static const String aiPrivacy =
+      'AI demo features send only what you type into Looma Guide or Kinder '
+      'words, and (when Looma Buddy is on) new posts, to Google\'s Gemini '
+      'AI. Google may review it to improve its AI. Nothing else is sent, '
+      'and Looma does not save these chats.';
+
   /// Privacy centre.
   static const String buddyPrivacyTitle = 'Looma Buddy (AI demo)';
   static const String buddyPrivacy =
@@ -116,6 +124,17 @@ class AiText {
       '(no AI) and go to the top of the Report queue. Buddy never hides or '
       'removes anything.';
   static const String deskEmptyLog = 'Nothing yet. New posts will show here.';
+
+  /// Today's AI use on this device (resets at midnight Pacific time, when
+  /// Google's daily quota does).
+  static const String usageTitle = 'AI requests today';
+  static String usageValue(int count, int? limit) =>
+      limit == null ? '$count' : '$count of $limit';
+  static const String usageNote =
+      'Counted on this device only (Looma Guide, Kinder words and Buddy). '
+      "Google's daily limit is shared by every phone using Looma; see the "
+      'total in Google AI Studio → Rate limit. Resets at midnight Pacific '
+      'time (4 pm in Malaysia; 3 pm from March to early November).';
   static String logReplied(String title) => 'Replied to: $title';
   static String logHelpLines(String title) => 'Sent help lines to: $title';
   static String logFlagged(String title) => 'Flagged for review: $title';

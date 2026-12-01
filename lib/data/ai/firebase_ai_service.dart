@@ -89,7 +89,7 @@ class FirebaseAiService implements AiService {
   }
 
   @override
-  Future<String> buddyReply({
+  Future<BuddyAnswer> buddyReply({
     required String title,
     required String content,
     required String category,
@@ -97,17 +97,20 @@ class FirebaseAiService implements AiService {
   }) async {
     final json = await _json(
       system: '${AiPrompts.buddy}\n\nKNOWLEDGE:\n$knowledge',
-      schema: Schema.object(properties: {'reply': Schema.string()}),
+      schema: Schema.object(
+        properties: {
+          'needsReview': Schema.boolean(),
+          'reason': Schema.string(),
+          'reply': Schema.string(),
+        },
+        propertyOrdering: const ['needsReview', 'reason', 'reply'],
+      ),
       prompt: [
         Content.text('CATEGORY: $category\nTITLE: $title\nTEXT: $content'),
       ],
       temperature: 0.5,
     );
-    final reply = json['reply'];
-    if (reply is! String || reply.trim().isEmpty) {
-      throw const AiException(AiErrorKind.blocked, 'empty reply');
-    }
-    return reply.trim();
+    return BuddyAnswer.fromJson(json);
   }
 
   @override

@@ -22,9 +22,10 @@ abstract interface class AiService {
   /// [title] is empty for replies.
   Future<KinderText> kinderWords({String title = '', required String content});
 
-  /// Looma Buddy's first reply to a new post (Phase 4). Returns the reply
-  /// text only; the app adds the "I'm Looma Buddy, an AI" line.
-  Future<String> buddyReply({
+  /// Looma Buddy and a new post, in ONE request: does the post need a
+  /// moderator's review, and if not, a short first reply. The app adds the
+  /// "I'm Looma Buddy, an AI" line and checks the reply before posting.
+  Future<BuddyAnswer> buddyReply({
     required String title,
     required String content,
     required String category,
@@ -100,6 +101,37 @@ class KinderText {
 
   final String title;
   final String content;
+}
+
+/// Buddy's one answer about a new post.
+class BuddyAnswer {
+  const BuddyAnswer({
+    this.needsReview = false,
+    this.reason = '',
+    this.reply = '',
+  });
+
+  /// Reads `{ "needsReview": bool, "reason": string, "reply": string }`.
+  /// A post that does not need review but has no reply is an error.
+  factory BuddyAnswer.fromJson(Map<String, Object?> json) {
+    final needsReview = json['needsReview'] == true;
+    final reason = json['reason'];
+    final reply = json['reply'];
+    final answer = BuddyAnswer(
+      needsReview: needsReview,
+      reason: reason is String ? reason.trim() : '',
+      reply: reply is String ? reply.trim() : '',
+    );
+    if (!needsReview && answer.reply.isEmpty) {
+      throw const AiException(AiErrorKind.blocked, 'empty reply');
+    }
+    return answer;
+  }
+
+  /// The post may break Looma's rules: a moderator should look.
+  final bool needsReview;
+  final String reason;
+  final String reply;
 }
 
 /// Buddy's suggestion for a reported post or reply.

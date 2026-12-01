@@ -14,6 +14,7 @@ import 'core/security/secure_store.dart';
 import 'core/theme/app_theme.dart';
 import 'data/ai/ai_config.dart';
 import 'data/ai/ai_service.dart';
+import 'data/ai/ai_usage.dart';
 import 'data/ai/firebase_ai_service.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/content_library.dart';
@@ -67,6 +68,7 @@ class LoomaServices {
     required this.journal,
     required this.guideBookmarks,
     required this.content,
+    required this.aiUsage,
   });
 
   final ThemeProvider theme;
@@ -77,6 +79,9 @@ class LoomaServices {
   final JournalStore journal;
   final GuideBookmarks guideBookmarks;
   final ContentLibrary content;
+
+  /// Today's AI requests on this device (a number, saved on the phone).
+  final AiUsage aiUsage;
 
   /// Starts Firebase and loads the saved settings, the App lock and the
   /// bundled content, all at the same time.
@@ -105,6 +110,7 @@ class LoomaServices {
     // Help lines, guides and directory: bundled with the app (offline).
     final content = ContentLibrary.load();
     final microcopy = Microcopy.load(); // warm lines for empty lists
+    final aiUsage = AiUsage();
 
     await Future.wait<void>([
       firebase,
@@ -113,6 +119,7 @@ class LoomaServices {
       lock,
       content,
       microcopy,
+      aiUsage.load(),
     ]);
 
     return LoomaServices._(
@@ -124,6 +131,7 @@ class LoomaServices {
       journal: JournalStore(secureStore),
       guideBookmarks: GuideBookmarks(secureStore),
       content: await content,
+      aiUsage: aiUsage,
     );
   }
 }
@@ -144,8 +152,12 @@ class LoomaRoot extends StatelessWidget {
         // Shared repositories: every screen reads and writes through them.
         Provider<PostRepository>(create: (_) => PostRepository()),
         Provider<ChatRepository>(create: (_) => ChatRepository()),
-        // AI demo features talk only to this interface.
-        Provider<AiService>(create: (_) => FirebaseAiService()),
+        // AI demo features talk only to this interface. Every request is
+        // counted (today's use shows on the Buddy desk).
+        ChangeNotifierProvider<AiUsage>.value(value: s.aiUsage),
+        Provider<AiService>(
+          create: (_) => CountingAiService(FirebaseAiService(), s.aiUsage),
+        ),
         Provider<SafetyPlanStore>.value(value: s.safetyPlan),
         Provider<MoodStore>.value(value: s.moodLog),
         Provider<JournalStore>.value(value: s.journal),

@@ -9,7 +9,9 @@ import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/haptics.dart';
+import '../../data/ai/ai_config.dart';
 import '../../data/ai/ai_service.dart';
+import '../../data/ai/ai_usage.dart';
 import '../../data/ai/buddy_desk.dart';
 import '../../data/content_library.dart';
 import '../../data/help_lines.dart';
@@ -25,7 +27,15 @@ import '../widgets/quick_exit_button.dart';
 /// is on the free plan, so there is no server. The screen stays awake while
 /// Buddy is on. Leaving the screen switches Buddy off.
 class BuddyDeskScreen extends StatefulWidget {
-  const BuddyDeskScreen({super.key, this.desk, this.keepAwake = true});
+  const BuddyDeskScreen({
+    super.key,
+    this.desk,
+    this.usage,
+    this.keepAwake = true,
+  });
+
+  /// Today's AI requests; otherwise the app's counter.
+  final AiUsage? usage;
 
   /// For tests; otherwise made from the app's AI, posts and guides.
   final BuddyDesk? desk;
@@ -40,10 +50,18 @@ class BuddyDeskScreen extends StatefulWidget {
 class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
   BuddyDesk? _desk;
   bool _ownDesk = false;
+  AiUsage? _usage;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_usage == null) {
+      try {
+        _usage = widget.usage ?? context.read<AiUsage>();
+      } on ProviderNotFoundException {
+        _usage = null; // no counter here (e.g. some tests)
+      }
+    }
     if (_desk != null) return;
     if (widget.desk != null) {
       _desk = widget.desk;
@@ -114,7 +132,7 @@ class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
               desk == null
                   ? const Center(child: CupertinoActivityIndicator())
                   : ListenableBuilder(
-                    listenable: desk,
+                    listenable: Listenable.merge([desk, _usage]),
                     builder:
                         (context, _) => ListView(
                           padding: const EdgeInsets.only(
@@ -184,6 +202,22 @@ class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
                                 ],
                               ),
                             ),
+                            if (_usage case final usage?) ...[
+                              GroupedSection(
+                                footer: AiText.usageNote,
+                                children: [
+                                  GroupedRow(
+                                    icon: AppIcons.sparkle,
+                                    title: AiText.usageTitle,
+                                    value: AiText.usageValue(
+                                      usage.today,
+                                      AiConfig.dailyRequestLimit,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                            ],
                             GroupedSection(
                               header: 'Log',
                               children: [

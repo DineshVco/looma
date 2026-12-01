@@ -59,6 +59,7 @@ class PrivacyCentreScreen extends StatefulWidget {
   /// The text blocks, kept here so a test can check the honest parts.
   static const List<(String, String)> sections = [
     ...baseSections,
+    if (AiConfig.enabled) (AiText.aiPrivacyTitle, AiText.aiPrivacy),
     if (AiConfig.enabled) (AiText.buddyPrivacyTitle, AiText.buddyPrivacy),
   ];
 

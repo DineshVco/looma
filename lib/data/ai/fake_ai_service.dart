@@ -8,7 +8,9 @@ class FakeAiService implements AiService {
       answer: 'This is a test answer from Looma Guide.',
     ),
     this.kinderText = const KinderText(content: 'A kinder test version.'),
-    this.buddyText = 'Thank you for sharing. This is a test reply.',
+    this.buddyAnswer = const BuddyAnswer(
+      reply: 'Thank you for sharing. This is a test reply.',
+    ),
     this.review = const BuddyReview(
       verdict: BuddyVerdict.keep,
       reason: 'Test: nothing breaks the rules.',
@@ -18,7 +20,7 @@ class FakeAiService implements AiService {
 
   GuideAnswer guideAnswer;
   KinderText kinderText;
-  String buddyText;
+  BuddyAnswer buddyAnswer;
   BuddyReview review;
 
   /// When set, every call throws this instead of answering.
@@ -52,12 +54,12 @@ class FakeAiService implements AiService {
   }) => _answer('kinderWords: $title | $content', kinderText);
 
   @override
-  Future<String> buddyReply({
+  Future<BuddyAnswer> buddyReply({
     required String title,
     required String content,
     required String category,
     required String knowledge,
-  }) => _answer('buddyReply: $category | $title | $content', buddyText);
+  }) => _answer('buddyReply: $category | $title | $content', buddyAnswer);
 
   @override
   Future<BuddyReview> reviewSuggestion({

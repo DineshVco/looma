@@ -144,11 +144,11 @@ class BuddyReplyCheck {
 /// 2. Waits about 20 seconds.
 /// 3. Distress: a fixed help-lines reply (NO AI) and the post goes to the
 ///    top of the Report queue ("Buddy: may need care").
-/// 4. Otherwise asks the AI whether the post may break the rules. If so:
-///    "Buddy: please review" in the queue, and no reply. Buddy never hides
-///    or removes anything.
-/// 5. Otherwise asks the AI for a short reply, checks it, and posts it as
-///    Looma Buddy (labelled AI), ending with the AI line.
+/// 4. Otherwise ONE AI request checks the post and writes a reply. If the
+///    post may break the rules: "Buddy: please review" in the queue, and
+///    no reply. Buddy never hides or removes anything.
+/// 5. Otherwise the reply is checked and posted as Looma Buddy (labelled
+///    AI), ending with the AI line.
 ///
 /// At most 1 reply every 20 seconds and 30 an hour. Only the post's title,
 /// text and category (and the guides) go to the AI. The log is in memory
@@ -327,23 +327,22 @@ class BuddyDesk extends ChangeNotifier {
         return;
       }
 
-      final review = await ai.reviewSuggestion(
-        title: post.title,
-        content: post.content,
-      );
-      if (review.verdict == BuddyVerdict.remove) {
-        await store.addBuddyReport(post: post, reason: AiText.reasonReview);
-        _write(AiText.logFlagged(title));
-        return;
-      }
-
-      final raw = await ai.buddyReply(
+      // ONE request: the check and the reply together.
+      final answer = await ai.buddyReply(
         title: post.title,
         content: post.content,
         category: AppCategories.fromId(post.categoryId)?.name ?? '',
         knowledge: _knowledge,
       );
-      final text = BuddyReplyCheck.finish(raw, allowedNumbers: _numbers);
+      if (answer.needsReview) {
+        await store.addBuddyReport(post: post, reason: AiText.reasonReview);
+        _write(AiText.logFlagged(title));
+        return;
+      }
+      final text = BuddyReplyCheck.finish(
+        answer.reply,
+        allowedNumbers: _numbers,
+      );
       if (text == null) {
         _write(AiText.logRejected(title));
         return;
