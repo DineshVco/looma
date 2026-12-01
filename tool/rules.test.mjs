@@ -1839,3 +1839,191 @@ describe('the name Looma greets her with (callName)', () => {
     );
   });
 });
+
+// ───────────────────────── AI demo: Looma Buddy ─────────────────────────
+
+/** What PostRepository.addBuddyReply writes, in one batch. */
+function buddyReplyBatch(db, uid, postId, {
+  commentId = `buddy_${postId}`,
+  alias = 'Looma Buddy',
+  isAi = true,
+  commentCount = 1,
+  parentCommentId = null,
+} = {}) {
+  const batch = writeBatch(db);
+  const reply = {
+    alias,
+    content: 'Thank you for sharing. (I\'m Looma Buddy, an AI. Members, please share your tips too.)',
+    timestamp: serverTimestamp(),
+    parentCommentId,
+    status: 'visible',
+    flagCount: 0,
+  };
+  if (isAi !== 'none') reply.isAi = isAi; // 'none': no isAi field
+  batch.set(doc(db, 'posts', postId, 'comments', commentId), reply);
+  batch.set(doc(db, 'posts', postId, 'commentAuthors', commentId), {
+    authorId: uid,
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'posts', postId), {
+    commentCount,
+    lastCommentId: commentId,
+  });
+  return batch.commit();
+}
+
+/** What PostRepository.addBuddyReport writes. */
+function buddyReport(db, postId, extra = {}) {
+  return setDoc(doc(db, 'reports', `${postId}_buddy`), {
+    postId,
+    postTitle: 'Scholarship tips?',
+    reason: 'Buddy: please review',
+    reporterId: 'buddy',
+    createdAt: serverTimestamp(),
+    status: 'open',
+    ...extra,
+  });
+}
+
+describe('Looma Buddy (AI)', () => {
+  beforeEach(async () => {
+    await makeModerator('mod');
+    await makeMember('siti');
+    await seedPlainPost('p1');
+  });
+
+  test('a moderator\'s Buddy desk can reply as Looma Buddy, with isAi', async () => {
+    await assertSucceeds(buddyReplyBatch(as('mod'), 'mod', 'p1'));
+  });
+
+  test('members cannot use the Buddy alias (any spelling)', async () => {
+    for (const [i, alias] of
+      ['Looma Buddy', 'looma buddy', 'LoomaBuddy', 'Looma-Buddy'].entries()) {
+      await seedPlainPost(`q${i}`);
+      await assertFails(buddyReplyBatch(as('siti'), 'siti', `q${i}`, { alias }));
+    }
+  });
+
+  test('members cannot post as Looma Buddy', async () => {
+    await assertFails(createPostBatch(as('siti'), 'siti', 'p2', 'Looma Buddy'));
+  });
+
+  test('members cannot set isAi, not even under their own alias', async () => {
+    await assertFails(
+      buddyReplyBatch(as('siti'), 'siti', 'p1', {
+        commentId: 'c1', alias: 'Gentle Heron', isAi: true,
+      }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('siti'), 'siti', 'p1', {
+        commentId: 'c1', alias: 'Gentle Heron', isAi: false,
+      }),
+    );
+  });
+
+  test('isAi only with the Buddy alias, even for moderators', async () => {
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', {
+        commentId: 'c1', alias: 'Looma Team', isAi: true,
+      }),
+    );
+  });
+
+  test('Buddy must say it is AI: no isAi, or isAi false, is refused', async () => {
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { isAi: 'none' }),
+    );
+    await assertFails(buddyReplyBatch(as('mod'), 'mod', 'p1', { isAi: false }));
+  });
+
+  test('only the fixed id buddy_<postId>, never inside a thread', async () => {
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { commentId: 'c1' }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { commentId: 'buddy_other' }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { parentCommentId: 'c0' }),
+    );
+  });
+
+  test('members cannot take Buddy\'s id', async () => {
+    await assertFails(
+      buddyReplyBatch(as('siti'), 'siti', 'p1', {
+        alias: 'Gentle Heron', isAi: 'none',
+      }),
+    );
+  });
+
+  test('a second Buddy reply to the same post fails', async () => {
+    await assertSucceeds(buddyReplyBatch(as('mod'), 'mod', 'p1'));
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { commentCount: 2 }),
+    );
+  });
+
+  test('members can report a Buddy reply; moderators can remove it', async () => {
+    await assertSucceeds(buddyReplyBatch(as('mod'), 'mod', 'p1'));
+    const hashed = createHash('sha256').update('looma-report:siti').digest('hex');
+    const db = as('siti');
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'reports', `p1_buddy_p1_${hashed}`), {
+      postId: 'p1',
+      commentId: 'buddy_p1',
+      postTitle: 'Scholarship tips?',
+      reason: 'Something else',
+      reporterId: hashed,
+      createdAt: serverTimestamp(),
+      status: 'open',
+    });
+    batch.update(doc(db, 'posts', 'p1', 'comments', 'buddy_p1'), {
+      flagCount: 1,
+      status: 'visible',
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(
+      updateDoc(doc(as('mod'), 'posts', 'p1', 'comments', 'buddy_p1'), {
+        status: 'removed',
+      }),
+    );
+  });
+
+  test('Buddy can put a post in the queue: no flag, once per post', async () => {
+    await assertSucceeds(buddyReport(as('mod'), 'p1'));
+    await assertFails(
+      buddyReport(as('mod'), 'p1', { reason: 'Buddy: may need care' }),
+    );
+    const post = await getDoc(doc(as('mod'), 'posts', 'p1'));
+    same(post.data().flagCount, 0);
+    same(post.data().status, 'visible');
+  });
+
+  test('Buddy reports: moderators only, Buddy reasons only, real posts', async () => {
+    await assertFails(buddyReport(as('siti'), 'p1'));
+    await seedPlainPost('p2');
+    await assertFails(buddyReport(as('mod'), 'p2', { reason: 'Spam or advertising' }));
+    await assertFails(buddyReport(as('mod'), 'ghost'));
+    await assertFails(
+      setDoc(doc(as('mod'), 'reports', 'p2_other'), {
+        postId: 'p2',
+        postTitle: 'x',
+        reason: 'Buddy: may need care',
+        reporterId: 'buddy',
+        createdAt: serverTimestamp(),
+        status: 'open',
+      }),
+    );
+    await assertSucceeds(buddyReport(as('mod'), 'p2', { reason: 'Buddy: may need care' }));
+  });
+
+  test('members still reply as before', async () => {
+    await assertSucceeds(addCommentBatch(as('siti'), 'siti', 'p1', 'c1'));
+  });
+});
+
+function same(actual, expected) {
+  if (actual !== expected) {
+    throw new Error(`Expected ${expected}, got ${actual}`);
+  }
+}

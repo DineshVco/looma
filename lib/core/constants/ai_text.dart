@@ -84,6 +84,61 @@ class AiText {
   static const String kinderUsedPost =
       'Kinder words added. Read them, change anything, then tap Post.';
 
+  // ───────── Looma Buddy ─────────
+  static const String buddyName = 'Looma Buddy';
+
+  /// Ends EVERY Buddy reply, so nobody mistakes it for a woman.
+  static const String buddySignature =
+      "(I'm Looma Buddy, an AI. Members, please share your tips too.)";
+
+  /// Onboarding (the "Report what feels wrong" page).
+  static const String buddyOnboarding =
+      'Looma Buddy is an AI helper. It is labelled AI.';
+
+  /// Privacy centre.
+  static const String buddyPrivacyTitle = 'Looma Buddy (AI demo)';
+  static const String buddyPrivacy =
+      'Looma Buddy is an AI. When Buddy is on, new posts (title, text and '
+      'category, never your name or email) are sent to Google\'s Gemini AI '
+      'to write a reply. Google may review this to improve its AI.';
+
+  /// Buddy desk (moderators).
+  static const String deskTitle = 'Buddy desk';
+  static const String deskSubtitle =
+      'Looma Buddy replies to new posts while this is on';
+  static const String deskSwitch = 'Buddy is on';
+  static const String deskWarning =
+      'Buddy only works while this screen is open and online.';
+  static const String deskHow =
+      'For each new post Buddy waits about 20 seconds, then writes one '
+      'reply, labelled AI. At most 1 reply every 20 seconds and 30 an hour. '
+      'Posts that sound like someone may be in danger get the help lines '
+      '(no AI) and go to the top of the Report queue. Buddy never hides or '
+      'removes anything.';
+  static const String deskEmptyLog = 'Nothing yet. New posts will show here.';
+  static String logReplied(String title) => 'Replied to: $title';
+  static String logHelpLines(String title) => 'Sent help lines to: $title';
+  static String logFlagged(String title) => 'Flagged for review: $title';
+  static String logLimit(String title) => 'Skipped (reply limit): $title';
+  static String logBusy(String title) => 'Skipped (AI busy): $title';
+  static String logRejected(String title) =>
+      'Not posted (the reply failed the checks): $title';
+  static String logFailed(String title) =>
+      'Skipped (something went wrong): $title';
+
+  /// Report queue reasons written by Buddy (firestore.rules lists them).
+  static const String reasonReview = 'Buddy: please review';
+  static const String reasonCare = 'Buddy: may need care';
+
+  /// "Ask Buddy" in the Report queue (shown only there, never stored).
+  static const String askBuddy = 'Ask Buddy';
+  static const String buddyThinking = 'Buddy is reading';
+  static String buddySuggests(bool remove) =>
+      'Buddy suggests: ${remove ? 'Remove' : 'Keep'}';
+  static const String buddyNotSent =
+      'This may need care, so it was not sent to the AI. Please read it '
+      'yourself.';
+
   static String offline(String feature) =>
       "You're offline. $feature needs the internet.";
 

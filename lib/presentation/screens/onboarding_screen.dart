@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/ai_text.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/ai/ai_config.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -93,7 +95,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       asset: LoomaCats.safe,
       label: 'Painting of a cat asleep by a lantern',
       title: 'Report what feels wrong',
-      line: 'Moderators review reports to keep Looma kind.',
+      line:
+          AiConfig.enabled
+              ? 'Moderators review reports to keep Looma kind. '
+                  '${AiText.buddyOnboarding}'
+              : 'Moderators review reports to keep Looma kind.',
     ),
   ];
 

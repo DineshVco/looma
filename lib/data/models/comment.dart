@@ -11,7 +11,11 @@ class Comment {
     this.parentCommentId,
     this.status = 'visible',
     this.flagCount = 0,
+    this.isAi = false,
   });
+
+  /// Written by Looma Buddy, the AI helper (only Buddy may set it).
+  final bool isAi;
 
   final String id;
   final String postId;
@@ -54,6 +58,7 @@ class Comment {
       parentCommentId: data['parentCommentId'] as String?,
       status: data['status'] as String? ?? 'visible',
       flagCount: (data['flagCount'] as num?)?.toInt() ?? 0,
+      isAi: data['isAi'] == true,
     );
   }
 }

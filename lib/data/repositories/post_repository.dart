@@ -72,6 +72,14 @@ class PostRepository {
   /// The alias only moderators may use (firestore.rules checks it).
   static const String teamAlias = 'Looma Team';
 
+  /// Looma Buddy, the AI helper: only a moderator's Buddy desk may write
+  /// under it, always with isAi: true (firestore.rules checks both).
+  static const String buddyAlias = 'Looma Buddy';
+
+  /// Buddy's one reply per post has this fixed id, so a second one can
+  /// never be created (firestore.rules allows create only).
+  static String buddyReplyId(String postId) => 'buddy_$postId';
+
   DocumentReference<Map<String, dynamic>> _me() =>
       _db.collection('users').doc(_requireUid());
 
@@ -602,6 +610,71 @@ class PostRepository {
       'lastCommentId': commentRef.id,
     });
     await batch.commit();
+  }
+
+  // ───────────────────────── Looma Buddy (moderators) ─────────────────────────
+
+  /// Whether Buddy already replied to this post.
+  Future<bool> hasBuddyReply(String postId) async {
+    final snapshot =
+        await _post(
+          postId,
+        ).collection('comments').doc(buddyReplyId(postId)).get();
+    return snapshot.exists;
+  }
+
+  /// Buddy's one reply to a post (written by the moderator running the
+  /// Buddy desk; the private author record is the moderator's, like
+  /// "Looma Team" answers).
+  Future<void> addBuddyReply({
+    required String postId,
+    required String content,
+  }) async {
+    final uid = _requireUid();
+    final id = buddyReplyId(postId);
+    final batch = _db.batch();
+    batch.set(_post(postId).collection('comments').doc(id), {
+      'alias': buddyAlias,
+      'content': content,
+      'timestamp': FieldValue.serverTimestamp(),
+      'parentCommentId': null,
+      'status': 'visible',
+      'flagCount': 0,
+      'isAi': true,
+    });
+    batch.set(_post(postId).collection('commentAuthors').doc(id), {
+      'authorId': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_post(postId), {
+      'commentCount': FieldValue.increment(1),
+      'lastCommentId': id,
+    });
+    await batch.commit();
+  }
+
+  /// Buddy puts a post in the Report queue for a person to check. No flag
+  /// is added, so nothing is hidden: a moderator decides.
+  Future<void> addBuddyReport({
+    required Post post,
+    required String reason,
+  }) async {
+    final title =
+        post.title.length <= 120 ? post.title : post.title.substring(0, 120);
+    await _db.collection('reports').doc('${post.id}_buddy').set({
+      'postId': post.id,
+      'postTitle': title,
+      'reason': reason,
+      'reporterId': 'buddy',
+      'createdAt': FieldValue.serverTimestamp(),
+      'status': 'open',
+    });
+  }
+
+  /// Moderators: the post once, whatever its status (for "Ask Buddy").
+  Future<Post?> postFor(String postId) async {
+    final snapshot = await _post(postId).get();
+    return snapshot.exists ? Post.fromFirestore(snapshot) : null;
   }
 
   // ───────────────────────── "Me too" ─────────────────────────

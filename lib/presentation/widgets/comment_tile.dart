@@ -48,6 +48,11 @@ class CommentTile extends StatelessWidget {
                   style: theme.textTheme.labelLarge,
                 ),
               ),
+            // Looma Buddy always shows it is AI.
+            if (LoomaBuddy.isBuddy(comment.alias) || comment.isAi) ...[
+              const SizedBox(width: 6),
+              const AiBadge(),
+            ],
             if (isAuthor) ...[
               const SizedBox(width: AppSpacing.sm),
               // Small black tag for the person who started the discussion.
