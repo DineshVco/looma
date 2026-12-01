@@ -200,37 +200,53 @@ class BuddyDesk extends ChangeNotifier {
   late final String _knowledge = GuideKnowledge.build(library);
   late final Set<String> _numbers = BuddyReplyCheck.allowedNumbers(library);
 
+  bool _disposed = false;
+
   void start() {
-    if (_on) return;
+    if (_on || _disposed) return;
     _on = true;
     _run++;
     _since = _now();
     _sub = store.watchNewPosts().listen(_onPosts, onError: (_) {});
-    notifyListeners();
+    _notify();
   }
 
+  /// Never throws (the screen calls it without waiting while closing).
   Future<void> stop() async {
     if (!_on) return;
     _on = false;
     _run++;
     _queue.clear();
-    await _sub?.cancel();
+    final sub = _sub;
     _sub = null;
-    notifyListeners();
+    try {
+      await sub?.cancel();
+    } catch (_) {}
+    _notify();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _on = false;
     _run++;
-    _sub?.cancel();
+    _queue.clear();
+    _sub?.cancel().catchError((_) {});
+    _sub = null;
     super.dispose();
   }
 
+  /// Safe after [dispose]: an AI answer (or error) can arrive after the
+  /// desk is closed, and must not throw then.
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   void _write(String text) {
+    if (_disposed) return;
     _log.insert(0, BuddyLogEntry(_now(), text));
     if (_log.length > maxLog) _log.removeLast();
-    notifyListeners();
+    _notify();
   }
 
   /// Only posts created after Buddy was switched on, each once.
@@ -243,22 +259,31 @@ class BuddyDesk extends ChangeNotifier {
             .toList()
           ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     _queue.addAll(fresh);
-    _work();
+    unawaited(_work());
   }
 
+  /// Runs in the background, so it never throws: an error with one post
+  /// is logged and Buddy goes on with the next.
   Future<void> _work() async {
     if (_working) return;
     _working = true;
     final run = _run;
     try {
       while (_on && run == _run && _queue.isNotEmpty) {
-        await _handle(_queue.removeFirst(), run);
+        final post = _queue.removeFirst();
+        try {
+          await _handle(post, run);
+        } catch (_) {
+          _write(AiText.logFailed(post.title));
+        }
       }
+    } catch (_) {
+      // Never let an error escape (it would be an "Uncaught Error").
     } finally {
       _working = false;
     }
     // Posts that arrived while stopping and starting again.
-    if (_on && _queue.isNotEmpty) _work();
+    if (_on && !_disposed && _queue.isNotEmpty) unawaited(_work());
   }
 
   /// Posts Buddy never answers.
@@ -352,6 +377,8 @@ class BuddyDesk extends ChangeNotifier {
       _replies.add(_now());
       _write(AiText.logReplied(title));
     } catch (e) {
+      // Buddy was switched off or the desk closed meanwhile: say nothing.
+      if (!_on || run != _run) return;
       _write(switch (AiException.from(e).kind) {
         AiErrorKind.busy => AiText.logBusy(title),
         // Empty, or blocked by the AI's safety filters: nothing posted.

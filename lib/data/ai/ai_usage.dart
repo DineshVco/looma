@@ -82,7 +82,10 @@ class CountingAiService implements AiService {
   final AiUsage usage;
 
   Future<T> _count<T>(Future<T> Function() call) {
-    usage.record();
+    // Counting must never break (or escape from) a request.
+    try {
+      usage.record().catchError((_) {});
+    } catch (_) {}
     return call();
   }
 

@@ -87,7 +87,7 @@ class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
   @override
   void dispose() {
     // Leaving the desk switches Buddy off.
-    _desk?.stop();
+    _desk?.stop(); // never throws, even after dispose
     if (_ownDesk) _desk?.dispose();
     _keepAwake(false);
     super.dispose();
@@ -96,7 +96,9 @@ class _BuddyDeskScreenState extends State<BuddyDeskScreen> {
   void _keepAwake(bool on) {
     if (!widget.keepAwake) return;
     try {
-      WakelockPlus.toggle(enable: on);
+      // A Future: its error must be caught here too, or the browser shows
+      // an "Uncaught Error".
+      WakelockPlus.toggle(enable: on).catchError((_) {});
     } catch (_) {
       // Not available here: Buddy still works while the screen is on.
     }
