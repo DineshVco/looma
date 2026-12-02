@@ -147,7 +147,11 @@ service cloud.firestore {
         && buddy == ('isAi' in d)
         && commentId.matches('buddy_.*') == buddy
         && (!buddy || (commentId == 'buddy_' + postId
-                       && d.parentCommentId == null));
+                       && d.parentCommentId == null))
+        // A guide chip id: Buddy's replies only.
+        && (!('guideId' in d) || (buddy && d.guideId is string
+                                  && d.guideId.size() >= 1
+                                  && d.guideId.size() <= 80));
     }
 
     // ── polls ──
@@ -340,7 +344,7 @@ service cloud.firestore {
         allow create: if isWomanMember()
           && request.resource.data.keys().hasOnly(
                ['alias', 'content', 'timestamp', 'parentCommentId',
-                'status', 'flagCount', 'isAi'])
+                'status', 'flagCount', 'isAi', 'guideId'])
           && request.resource.data.keys().hasAll(
                ['alias', 'content', 'timestamp', 'parentCommentId',
                 'status', 'flagCount'])

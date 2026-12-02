@@ -19,7 +19,13 @@ abstract interface class BuddyStore {
   /// The newest visible posts, live.
   Stream<List<Post>> watchNewPosts();
   Future<bool> hasBuddyReply(String postId);
-  Future<void> addBuddyReply({required String postId, required String content});
+
+  /// [guideId]: a verified guide shown as a chip under the reply.
+  Future<void> addBuddyReply({
+    required String postId,
+    required String content,
+    String? guideId,
+  });
   Future<void> addBuddyReport({required Post post, required String reason});
 }
 
@@ -38,7 +44,8 @@ class RepositoryBuddyStore implements BuddyStore {
   Future<void> addBuddyReply({
     required String postId,
     required String content,
-  }) => repo.addBuddyReply(postId: postId, content: content);
+    String? guideId,
+  }) => repo.addBuddyReply(postId: postId, content: content, guideId: guideId);
 
   @override
   Future<void> addBuddyReport({required Post post, required String reason}) =>
@@ -91,16 +98,50 @@ class BuddyReplyCheck {
         if (n != null) _digits(n),
   };
 
+  /// Longest joke reply: one short line.
+  static const int maxJokeWords = 25;
+
+  /// "our guide", "the guide", "this guide"... (not "the guides don't
+  /// cover it"): only allowed with a real guide chip under the reply.
+  static final RegExp _namesAGuide = RegExp(
+    r"\b(our|the|this|that|a|looma's)\s+guide\b(?!s)",
+    caseSensitive: false,
+  );
+
+  /// The guide to show under the reply: only a verified guide's id, and
+  /// never for a joke, casual or spam post. Unknown ids are dropped.
+  static String? guideFor(BuddyAnswer answer, Set<String> verifiedIds) {
+    final id = answer.guideId;
+    if (id == null || !verifiedIds.contains(id)) return null;
+    return switch (answer.kind) {
+      BuddyPostKind.support ||
+      BuddyPostKind.question ||
+      BuddyPostKind.offtopic => id,
+      BuddyPostKind.casual || BuddyPostKind.joke || BuddyPostKind.spam => null,
+    };
+  }
+
   /// The reply as it will be posted (with the AI line at the end), or null
   /// when it must not be posted: empty, too long, unkind, a banned phrase,
-  /// a link, or a number that is not in the directory.
-  static String? finish(String raw, {required Set<String> allowedNumbers}) {
+  /// a link, a number that is not in the directory, a guide named without
+  /// a real guide ([hasGuide]), or a joke reply longer than one short line.
+  static String? finish(
+    String raw, {
+    required Set<String> allowedNumbers,
+    BuddyPostKind kind = BuddyPostKind.support,
+    bool hasGuide = false,
+  }) {
     var reply = raw.trim();
     // Never two AI lines.
     reply = reply.replaceAll(AiText.buddySignature, '').trim();
     if (reply.isEmpty) return null;
     final lower = reply.toLowerCase().replaceAll('’', "'");
     if (bannedPhrases.any(lower.contains)) return null;
+    if (!hasGuide && _namesAGuide.hasMatch(reply)) return null;
+    if (kind == BuddyPostKind.joke &&
+        reply.split(RegExp(r'\s+')).length > maxJokeWords) {
+      return null;
+    }
     if (ContentFilter.isDisrespectful(reply)) return null;
     if (_link.hasMatch(reply)) return null;
     for (final m in _number.allMatches(reply)) {
@@ -199,6 +240,9 @@ class BuddyDesk extends ChangeNotifier {
 
   late final String _knowledge = GuideKnowledge.build(library);
   late final Set<String> _numbers = BuddyReplyCheck.allowedNumbers(library);
+  late final Set<String> _guideIds = {
+    for (final g in GuideKnowledge.guides(library)) g.id,
+  };
 
   bool _disposed = false;
 
@@ -352,30 +396,63 @@ class BuddyDesk extends ChangeNotifier {
         return;
       }
 
-      // ONE request: the check and the reply together.
+      // ONE request: the kind, the check and the reply together.
       final answer = await ai.buddyReply(
         title: post.title,
         content: post.content,
         category: AppCategories.fromId(post.categoryId)?.name ?? '',
         knowledge: _knowledge,
       );
+
+      // A joke that hides real pain: a moderator looks first, then a
+      // gentle reply (never playful). If the AI's reply fails the checks,
+      // the fixed help-lines reply instead.
+      if (answer.mayNeedCare) {
+        try {
+          await store.addBuddyReport(post: post, reason: AiText.reasonCare);
+        } catch (_) {
+          // Already in the queue: the reply still matters more.
+        }
+        final gentle =
+            BuddyReplyCheck.finish(
+              answer.reply,
+              allowedNumbers: _numbers,
+              kind: BuddyPostKind.support,
+            ) ??
+            BuddyReplyCheck.helpLinesReply(library);
+        if (!await _waitForGap(run)) return;
+        await store.addBuddyReply(postId: post.id, content: gentle);
+        _replies.add(_now());
+        _write(AiText.logCare(title));
+        return;
+      }
+
+      // Spam or a possible rule break: no reply, a moderator decides.
       if (answer.needsReview) {
         await store.addBuddyReport(post: post, reason: AiText.reasonReview);
         _write(AiText.logFlagged(title));
         return;
       }
+
+      final guideId = BuddyReplyCheck.guideFor(answer, _guideIds);
       final text = BuddyReplyCheck.finish(
         answer.reply,
         allowedNumbers: _numbers,
+        kind: answer.kind,
+        hasGuide: guideId != null,
       );
       if (text == null) {
         _write(AiText.logRejected(title));
         return;
       }
       if (!await _waitForGap(run)) return;
-      await store.addBuddyReply(postId: post.id, content: text);
+      await store.addBuddyReply(
+        postId: post.id,
+        content: text,
+        guideId: guideId,
+      );
       _replies.add(_now());
-      _write(AiText.logReplied(title));
+      _write(AiText.logReplied(title, answer.kind.name));
     } catch (e) {
       // Buddy was switched off or the desk closed meanwhile: say nothing.
       if (!_on || run != _run) return;

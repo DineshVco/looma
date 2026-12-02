@@ -12,10 +12,15 @@ class Comment {
     this.status = 'visible',
     this.flagCount = 0,
     this.isAi = false,
+    this.guideId,
   });
 
   /// Written by Looma Buddy, the AI helper (only Buddy may set it).
   final bool isAi;
+
+  /// Buddy replies only: a verified guide to show as a chip. The app shows
+  /// it only if that guide exists.
+  final String? guideId;
 
   final String id;
   final String postId;
@@ -59,6 +64,7 @@ class Comment {
       status: data['status'] as String? ?? 'visible',
       flagCount: (data['flagCount'] as num?)?.toInt() ?? 0,
       isAi: data['isAi'] == true,
+      guideId: data['guideId'] is String ? data['guideId'] as String : null,
     );
   }
 }

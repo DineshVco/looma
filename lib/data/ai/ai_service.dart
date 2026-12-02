@@ -104,34 +104,99 @@ class KinderText {
 }
 
 /// Buddy's one answer about a new post.
+/// What kind of post Buddy thinks it is. The reply style follows it.
+enum BuddyPostKind {
+  /// Sad, stressed or hurting: warm and short. Also a joke that hides
+  /// real pain.
+  support,
+
+  /// A direct answer from the guides (or "the guides don't cover it").
+  question,
+
+  /// Small talk or good news: friendly, no advice.
+  casual,
+
+  /// A joke, meme or sarcasm: one short playful line, no advice, no guide.
+  joke,
+
+  /// In the wrong place: one friendly line, maybe a better category.
+  offtopic,
+
+  /// Ads, links, selling: no reply, a moderator looks.
+  spam;
+
+  /// Unknown or missing: treated as support (the gentlest style).
+  static BuddyPostKind parse(Object? value) => switch (value) {
+    'question' => question,
+    'casual' => casual,
+    'joke' => joke,
+    'offtopic' => offtopic,
+    'spam' => spam,
+    _ => support,
+  };
+}
+
 class BuddyAnswer {
   const BuddyAnswer({
+    this.kind = BuddyPostKind.support,
     this.needsReview = false,
     this.reason = '',
     this.reply = '',
+    this.guideId,
   });
 
-  /// Reads `{ "needsReview": bool, "reason": string, "reply": string }`.
+  /// The reason the AI gives for a joke that hides real pain.
+  static const String careReason = 'may need care';
+
+  /// Reads `{ "kind": ..., "needsReview": bool, "reason": string,
+  /// "reply": string, "guideId": string | null }`.
+  ///
+  /// Spam always needs review (reason "spam") and never gets a reply.
   /// A post that does not need review but has no reply is an error.
   factory BuddyAnswer.fromJson(Map<String, Object?> json) {
-    final needsReview = json['needsReview'] == true;
     final reason = json['reason'];
+    // A joke that hides real pain is support, whatever kind the AI chose.
+    final care =
+        json['needsReview'] == true &&
+        reason is String &&
+        reason.toLowerCase().contains(careReason);
+    final kind =
+        care ? BuddyPostKind.support : BuddyPostKind.parse(json['kind']);
     final reply = json['reply'];
+    final guideId = json['guideId'];
+    final spam = kind == BuddyPostKind.spam;
     final answer = BuddyAnswer(
-      needsReview: needsReview,
-      reason: reason is String ? reason.trim() : '',
-      reply: reply is String ? reply.trim() : '',
+      kind: kind,
+      needsReview: spam || json['needsReview'] == true,
+      reason: spam ? 'spam' : (reason is String ? reason.trim() : ''),
+      reply: spam ? '' : (reply is String ? reply.trim() : ''),
+      guideId:
+          guideId is String && guideId.trim().isNotEmpty
+              ? guideId.trim()
+              : null,
     );
-    if (!needsReview && answer.reply.isEmpty) {
+    if (!answer.needsReview && answer.reply.isEmpty) {
       throw const AiException(AiErrorKind.blocked, 'empty reply');
     }
     return answer;
   }
 
-  /// The post may break Looma's rules: a moderator should look.
+  final BuddyPostKind kind;
+
+  /// The post may break Looma's rules, or may need care: a moderator
+  /// should look.
   final bool needsReview;
   final String reason;
   final String reply;
+
+  /// A guide from the verified list, if one really matches the topic.
+  /// Buddy drops ids it does not know.
+  final String? guideId;
+
+  /// A joke or casual post that hides real pain ("lol I just want to
+  /// disappear haha"): treated as support, gently, and a moderator looks.
+  bool get mayNeedCare =>
+      needsReview && reason.toLowerCase().contains(careReason);
 }
 
 /// Buddy's suggestion for a reported post or reply.

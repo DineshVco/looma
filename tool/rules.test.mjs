@@ -1849,6 +1849,7 @@ function buddyReplyBatch(db, uid, postId, {
   isAi = true,
   commentCount = 1,
   parentCommentId = null,
+  guideId = 'none',
 } = {}) {
   const batch = writeBatch(db);
   const reply = {
@@ -1860,6 +1861,7 @@ function buddyReplyBatch(db, uid, postId, {
     flagCount: 0,
   };
   if (isAi !== 'none') reply.isAi = isAi; // 'none': no isAi field
+  if (guideId !== 'none') reply.guideId = guideId; // 'none': no guide chip
   batch.set(doc(db, 'posts', postId, 'comments', commentId), reply);
   batch.set(doc(db, 'posts', postId, 'commentAuthors', commentId), {
     authorId: uid,
@@ -1934,6 +1936,40 @@ describe('Looma Buddy (AI)', () => {
       buddyReplyBatch(as('mod'), 'mod', 'p1', { isAi: 'none' }),
     );
     await assertFails(buddyReplyBatch(as('mod'), 'mod', 'p1', { isAi: false }));
+  });
+
+  test('Buddy may add a guide chip id', async () => {
+    await assertSucceeds(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { guideId: 'exam-stress' }),
+    );
+  });
+
+  test('a guide chip id must be a short text', async () => {
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { guideId: '' }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { guideId: 'x'.repeat(81) }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('mod'), 'mod', 'p1', { guideId: 7 }),
+    );
+  });
+
+  test('members cannot add a guide chip to their own reply', async () => {
+    // The same reply without the chip is fine (so the chip is the reason).
+    await seedPlainPost('p3');
+    await assertSucceeds(
+      buddyReplyBatch(as('siti'), 'siti', 'p3', {
+        commentId: 'c1', alias: 'Gentle Heron', isAi: 'none',
+      }),
+    );
+    await assertFails(
+      buddyReplyBatch(as('siti'), 'siti', 'p1', {
+        commentId: 'c1', alias: 'Gentle Heron', isAi: 'none',
+        guideId: 'exam-stress',
+      }),
+    );
   });
 
   test('only the fixed id buddy_<postId>, never inside a thread', async () => {

@@ -52,6 +52,7 @@ class _Store implements BuddyStore {
   Future<void> addBuddyReply({
     required String postId,
     required String content,
+    String? guideId,
   }) async => replies[postId] = content;
 
   @override
@@ -275,7 +276,7 @@ void main() {
         store.hasReplyError = null;
         store.posts.add([_post('p2', title: 'Second')]);
         await _settle();
-        expect(desk.log.first.text, AiText.logReplied('Second'));
+        expect(desk.log.first.text, AiText.logReplied('Second', 'support'));
         expect(store.replies.keys, ['p2']);
         desk.dispose();
       },

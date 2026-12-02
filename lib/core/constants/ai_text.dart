@@ -139,7 +139,15 @@ class AiText {
   static const String planNote =
       'Free plan: 500 AI requests a day and 15 a minute, shared by everyone. '
       'Resets at 4 pm Malaysia time.';
-  static String logReplied(String title) => 'Replied to: $title';
+
+  /// [kind]: what Buddy thought the post was (joke, question...).
+  static String logReplied(String title, [String? kind]) =>
+      kind == null ? 'Replied to: $title' : 'Replied ($kind) to: $title';
+  static String logCare(String title) =>
+      'Replied gently and flagged (may need care): $title';
+
+  /// The chip under a Buddy reply that names a verified guide.
+  static String guideChip(String title) => 'Guide: $title';
   static String logHelpLines(String title) => 'Sent help lines to: $title';
   static String logFlagged(String title) => 'Flagged for review: $title';
   static String logLimit(String title) => 'Skipped (reply limit): $title';

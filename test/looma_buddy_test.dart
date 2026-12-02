@@ -72,6 +72,7 @@ class _Store implements BuddyStore {
   Future<void> addBuddyReply({
     required String postId,
     required String content,
+    String? guideId,
   }) async {
     // Like the rules: one Buddy reply per post (create only).
     if (replies.containsKey(postId)) throw StateError('exists');
@@ -108,6 +109,8 @@ class _Clock {
           reply:
               'Thank you for sharing. Try writing who does which part, with '
               'dates. The guide "When you do all the group work" may help.',
+          // It names a guide, so it must carry the real guide's id.
+          guideId: 'group-work',
         ),
       );
   final desk = BuddyDesk(
@@ -222,7 +225,7 @@ void main() {
         d.store.replyTimes.single.difference(_t0),
         greaterThanOrEqualTo(const Duration(seconds: 21)),
       );
-      expect(d.desk.log.first.text, AiText.logReplied('Group work'));
+      expect(d.desk.log.first.text, AiText.logReplied('Group work', 'support'));
       // Only the post's title, text and category went to the AI.
       // ONE request per post, with only the title, text and category.
       expect(d.ai.calls, [
@@ -444,7 +447,10 @@ void main() {
         await _settle();
       });
       await tester.pump();
-      expect(find.text(AiText.logReplied('Group work')), findsOneWidget);
+      expect(
+        find.text(AiText.logReplied('Group work', 'support')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byType(LoomaSwitch));
       await tester.pump();

@@ -27,6 +27,7 @@ class _NoPosts implements BuddyStore {
   Future<void> addBuddyReply({
     required String postId,
     required String content,
+    String? guideId,
   }) async {}
   @override
   Future<void> addBuddyReport({

@@ -629,6 +629,7 @@ class PostRepository {
   Future<void> addBuddyReply({
     required String postId,
     required String content,
+    String? guideId,
   }) async {
     final uid = _requireUid();
     final id = buddyReplyId(postId);
@@ -641,6 +642,8 @@ class PostRepository {
       'status': 'visible',
       'flagCount': 0,
       'isAi': true,
+      // A verified guide, shown as a chip under the reply (Buddy only).
+      if (guideId != null) 'guideId': guideId,
     });
     batch.set(_post(postId).collection('commentAuthors').doc(id), {
       'authorId': uid,

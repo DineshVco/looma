@@ -127,11 +127,22 @@ class FirebaseAiService implements AiService {
       system: '${AiPrompts.buddy}\n\nKNOWLEDGE:\n$knowledge',
       schema: Schema.object(
         properties: {
+          'kind': Schema.enumString(
+            enumValues: [for (final k in BuddyPostKind.values) k.name],
+          ),
           'needsReview': Schema.boolean(),
           'reason': Schema.string(),
           'reply': Schema.string(),
+          'guideId': Schema.string(nullable: true),
         },
-        propertyOrdering: const ['needsReview', 'reason', 'reply'],
+        // The kind first: the AI decides it before it writes the reply.
+        propertyOrdering: const [
+          'kind',
+          'needsReview',
+          'reason',
+          'reply',
+          'guideId',
+        ],
       ),
       prompt: [
         Content.text('CATEGORY: $category\nTITLE: $title\nTEXT: $content'),
