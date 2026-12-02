@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/constants/ai_text.dart';
 import '../../core/constants/helplines.dart';
+import '../../core/utils/alias.dart';
 import '../../core/utils/content_filter.dart';
 import '../content_library.dart';
 import '../models/category.dart';
 import '../models/post.dart';
 import '../repositories/post_repository.dart';
+import 'ai_input_check.dart';
 import 'ai_service.dart';
 import 'guide_knowledge.dart';
 
@@ -332,11 +334,9 @@ class BuddyDesk extends ChangeNotifier {
 
   /// Posts Buddy never answers.
   static bool skips(Post post) {
-    final alias = post.alias.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
     return post.isPoll ||
         !post.isVisible ||
-        alias == 'loomateam' ||
-        alias == 'loomabuddy' ||
+        AliasRules.isReserved(post.alias) ||
         post.categoryId == AppCategories.askLoomaId;
   }
 
@@ -387,6 +387,13 @@ class BuddyDesk extends ChangeNotifier {
         );
         _replies.add(_now());
         _write(AiText.logHelpLines(title));
+        return;
+      }
+
+      // Phone numbers, emails, IC numbers and links never go to the AI
+      // (the AI service's gate refuses them too): skipped, and said so.
+      if (AiInputCheck.hasPersonalDetails('${post.title}\n${post.content}')) {
+        _write(AiText.logPersonal(title));
         return;
       }
 
@@ -458,6 +465,7 @@ class BuddyDesk extends ChangeNotifier {
       if (!_on || run != _run) return;
       _write(switch (AiException.from(e).kind) {
         AiErrorKind.busy => AiText.logBusy(title),
+        AiErrorKind.refused => AiText.logPersonal(title),
         // Empty, or blocked by the AI's safety filters: nothing posted.
         AiErrorKind.blocked => AiText.logRejected(title),
         _ => AiText.logFailed(title),

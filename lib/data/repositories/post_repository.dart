@@ -36,7 +36,9 @@ class PostRepository {
   final FirebaseFirestore _db;
   final FirebaseAuth _auth;
 
-  static const int feedLimit = 50;
+  /// The feed loads this many posts first; "Load more" asks for this many
+  /// more each time.
+  static const int feedPage = 20;
 
   String _requireUid() {
     final user = _auth.currentUser;
@@ -337,12 +339,13 @@ class PostRepository {
 
   /// Newest visible posts first. The rules only allow asking for visible
   /// posts (hidden or removed ones are for moderators and the author).
-  Stream<List<Post>> watchFeed() {
+  /// The newest [limit] visible posts, live ([feedPage] at first).
+  Stream<List<Post>> watchFeed({int limit = feedPage}) {
     return _db
         .collection('posts')
         .where('status', isEqualTo: 'visible')
         .orderBy('timestamp', descending: true)
-        .limit(feedLimit)
+        .limit(limit)
         .snapshots()
         .map(
           (snapshot) =>
@@ -530,8 +533,12 @@ class PostRepository {
   /// private author records, the poll votes and the "Me too" taps under it,
   /// then the post, then her private "who wrote this" record last (the
   /// rules check it to allow the steps before).
+  /// Deletes her post and everything under it. First she marks it
+  /// "deleting": only then do the rules let her delete other members'
+  /// replies, taps and votes under it, and nothing new can be added.
   Future<void> deletePost(String postId) async {
     final post = _post(postId);
+    await post.update({'deleting': true});
     final replies = await post.collection('comments').get();
     final votes = await post.collection('votes').get();
     final reactions = await post.collection('reactions').get();

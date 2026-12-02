@@ -189,7 +189,7 @@ void main() {
       final texts = PrivacyCentreScreen.sections.map((s) => s.$2).toList();
       expect(texts, contains(AiText.aiPrivacy));
       expect(AiText.aiPrivacy, contains('Looma does not save these chats'));
-      expect(AiText.aiPrivacy, contains('Google may review it'));
+      expect(AiText.aiPrivacy, contains('Google may review'));
     },
   );
 }

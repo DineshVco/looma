@@ -2,7 +2,7 @@ import 'ai_service.dart';
 
 /// An [AiService] for tests (and for trying screens without the internet).
 /// Gives fixed answers, remembers every call, and can fail on purpose.
-class FakeAiService implements AiService {
+class FakeAiService extends AiService {
   FakeAiService({
     this.guideAnswer = const GuideAnswer(
       answer: 'This is a test answer from Looma Guide.',
@@ -41,20 +41,20 @@ class FakeAiService implements AiService {
   }
 
   @override
-  Future<GuideAnswer> askGuide({
+  Future<GuideAnswer> sendGuide({
     required String question,
     required String knowledge,
-    List<AiTurn> history = const [],
+    required List<AiTurn> history,
   }) => _answer('askGuide: $question', guideAnswer);
 
   @override
-  Future<KinderText> kinderWords({
-    String title = '',
+  Future<KinderText> sendKinder({
+    required String title,
     required String content,
   }) => _answer('kinderWords: $title | $content', kinderText);
 
   @override
-  Future<BuddyAnswer> buddyReply({
+  Future<BuddyAnswer> sendBuddy({
     required String title,
     required String content,
     required String category,
@@ -62,8 +62,8 @@ class FakeAiService implements AiService {
   }) => _answer('buddyReply: $category | $title | $content', buddyAnswer);
 
   @override
-  Future<BuddyReview> reviewSuggestion({
-    String title = '',
+  Future<BuddyReview> sendReview({
+    required String title,
     required String content,
   }) => _answer('reviewSuggestion: $title | $content', review);
 }

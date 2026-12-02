@@ -13,6 +13,8 @@ import 'ai_tag.dart';
 import 'ios.dart';
 import 'looma_button.dart';
 import 'paw_loader.dart';
+import '../../data/ai/ai_config.dart';
+import '../../data/ai/ai_input_check.dart';
 
 /// Kinder words (AI demo, LOOMA_AI_SPEC 3). Call it only when the text has
 /// words Looma does not allow, AFTER the distress check, and only when AI
@@ -94,10 +96,19 @@ class _KinderWordsSheetState extends State<KinderWordsSheet> {
     String? error;
     KinderText? suggestion;
     try {
-      final result = await widget.ai.kinderWords(
+      final raw = await widget.ai.kinderWords(
         title: widget.title,
         content: widget.content,
       );
+      // Only the first 1,500 characters went to the AI: the rest of her
+      // text is kept as she wrote it, never lost.
+      final full = widget.content.trim();
+      final sent = AiSafetyGate.cut(full, AiConfig.maxOtherChars);
+      final rest = full.substring(sent.length);
+      final result =
+          rest.isEmpty
+              ? raw
+              : KinderText(title: raw.title, content: '${raw.content}$rest');
       // Checked again: a suggestion that still breaks the rules (or sounds
       // like distress) is never offered.
       final all = '${result.title} ${result.content}';

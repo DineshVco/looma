@@ -54,9 +54,10 @@ async function makeMember(uid) {
 }
 
 /** What PostRepository.createPost writes, in one batch. */
-function createPostBatch(db, uid, postId, alias = 'Quiet Fox') {
+function createPostBatch(db, uid, postId, alias = 'Quiet Fox', extra = {}) {
   const batch = writeBatch(db);
   batch.set(doc(db, 'posts', postId), {
+    ...extra,
     alias,
     categoryId: 'education',
     title: 'Scholarship tips?',
@@ -1652,6 +1653,7 @@ describe('deleting a post: everything under it first', () => {
   /** What PostRepository.deletePost does, step by step. */
   async function deletePost(db) {
     const post = doc(db, 'posts', 'p1');
+    await updateDoc(post, { deleting: true });
     const replies = await getDocs(collection(post, 'comments'));
     const votes = await getDocs(collection(post, 'votes'));
     const reactions = await getDocs(collection(post, 'reactions'));
@@ -1700,6 +1702,48 @@ describe('deleting a post: everything under it first', () => {
 
   test('the reply writer can still delete her own reply', async () => {
     await assertSucceeds(deleteDoc(doc(as('siti'), 'posts', 'p1', 'comments', 'c1')));
+  });
+
+  test("on a live post, its author cannot delete other members' data", async () => {
+    const db = as('amira');
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'comments', 'c1')));
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'commentAuthors', 'c1')));
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'votes', voteKey('nur', 'p1'))));
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'reactions', reactionKey('nur', 'p1'))));
+    await assertFails(getDocs(collection(db, 'posts', 'p1', 'votes')));
+    await assertFails(getDocs(collection(db, 'posts', 'p1', 'reactions')));
+  });
+
+  test('only the author can set deleting, and nothing else with it', async () => {
+    await assertFails(updateDoc(doc(as('siti'), 'posts', 'p1'), { deleting: true }));
+    await assertFails(updateDoc(doc(as('amira'), 'posts', 'p1'), { deleting: true, title: 'x' }));
+    await assertFails(updateDoc(doc(as('amira'), 'posts', 'p1'), { deleting: false }));
+    await assertSucceeds(updateDoc(doc(as('amira'), 'posts', 'p1'), { deleting: true }));
+  });
+
+  test('another member cannot delete her data even while it is deleting', async () => {
+    await seed((db) => updateDoc(doc(db, 'posts', 'p1'), { deleting: true }));
+    const db = as('nur');
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'comments', 'c1')));
+    await assertFails(deleteDoc(doc(db, 'posts', 'p1', 'commentAuthors', 'c1')));
+  });
+
+  test('while deleting, nobody can add a reply or a tap', async () => {
+    const reply = (id, count) => buddyReplyBatch(as('siti'), 'siti', 'p1', {
+      commentId: id, alias: 'Gentle Heron', isAi: 'none', commentCount: count,
+    });
+    // Before: both work.
+    await assertSucceeds(reply('c8', 1));
+    await assertSucceeds(meTooBatch(as('siti'), 'siti', { count: 1 }));
+    // After she starts deleting: refused.
+    await seed((db) => updateDoc(doc(db, 'posts', 'p1'), { deleting: true }));
+    await assertFails(reply('c9', 2));
+    await assertFails(meTooBatch(as('nur'), 'nur', { count: 2 }));
+  });
+
+  test('a new post cannot start with deleting set', async () => {
+    await assertSucceeds(createPostBatch(as('siti'), 'siti', 'p2', 'Gentle Heron'));
+    await assertFails(createPostBatch(as('nur'), 'nur', 'p3', 'Gentle Heron', { deleting: true }));
   });
 });
 
@@ -2063,3 +2107,36 @@ function same(actual, expected) {
     throw new Error(`Expected ${expected}, got ${actual}`);
   }
 }
+
+// ───────────── Lookalike names ─────────────
+
+describe('lookalike names cannot fake Looma Team or Looma Buddy', () => {
+  beforeEach(async () => {
+    await makeMember('siti');
+    await makeMemberAged('amira', 2 * DAY);
+  });
+
+  test('a normal Latin alias still works', async () => {
+    await assertSucceeds(createPostBatch(as('siti'), 'siti', 'p1', 'Gentle Heron'));
+  });
+
+  test('Cyrillic or Greek lookalike letters are refused', async () => {
+    // "Lооma Team" with Cyrillic о (U+043E); "Lοοma Buddy" with Greek ο.
+    for (const [i, alias] of ['Lооma Team', 'Lοοma Buddy', 'Quiet Fеrn'].entries()) {
+      await assertFails(createPostBatch(as('siti'), 'siti', `x${i}`, alias));
+    }
+  });
+
+  test('lookalike digits are refused too ("L00ma Team")', async () => {
+    for (const [i, alias] of ['L00ma Team', 'Loom4 Buddy', 'L0oma-T3am'].entries()) {
+      await assertFails(createPostBatch(as('siti'), 'siti', `y${i}`, alias));
+    }
+  });
+
+  test('a chat profile cannot be called Looma Team or Looma Buddy', async () => {
+    for (const alias of ['Looma Team', 'looma_buddy', 'L00ma Team']) {
+      await assertFails(setDoc(myProfileDoc(as('amira'), 'amira'), chatProfile({ alias })));
+    }
+    await assertSucceeds(setDoc(myProfileDoc(as('amira'), 'amira'), chatProfile()));
+  });
+});

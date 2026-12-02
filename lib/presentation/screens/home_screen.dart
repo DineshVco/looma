@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/looma_button.dart';
 import '../widgets/private_tool_gate.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -58,6 +59,20 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Stream<List<Post>> _feed;
+
+  /// How many posts the feed asks for: 20 first, 20 more with "Load more".
+  int _limit = PostRepository.feedPage;
+
+  /// "Load more": 20 more posts (the newest stay where they are).
+  void _loadMore() {
+    AppHaptics.selection();
+    setState(() {
+      _limit += PostRepository.feedPage;
+      _feed = context.read<PostRepository>().watchFeed(limit: _limit);
+    });
+  }
+
+  static const String loadMoreLabel = 'Load more';
   String? _categoryId; // null = all categories
   String _query = '';
 
@@ -91,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     final repo = context.read<PostRepository>();
-    _feed = repo.watchFeed();
+    _feed = repo.watchFeed(limit: _limit);
     // Extras: if they fail to load, Home simply shows without them.
     _subscriptions
       ..add(
@@ -133,7 +148,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _retry() {
-    setState(() => _feed = context.read<PostRepository>().watchFeed());
+    setState(
+      () => _feed = context.read<PostRepository>().watchFeed(limit: _limit),
+    );
   }
 
   /// Pull to refresh: waits for a fresh copy of the feed, then reconnects
@@ -153,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
-    if (mounted) setState(() => _feed = repo.watchFeed());
+    if (mounted) setState(() => _feed = repo.watchFeed(limit: _limit));
   }
 
   Future<void> _openCompose({String? initialTitle}) async {
@@ -482,6 +499,24 @@ class _HomeScreenState extends State<HomeScreen> {
           child: PostContextMenu(
             post: post,
             child: PostCard(post: post, onTap: () => _openPost(post)),
+          ),
+        ),
+      );
+    }
+    // A full page came back, so there may be more.
+    if (allPosts.length >= _limit) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenHorizontal,
+            AppSpacing.md,
+            AppSpacing.screenHorizontal,
+            0,
+          ),
+          child: LoomaButton.outline(
+            key: const ValueKey('load-more'),
+            label: loadMoreLabel,
+            onPressed: _loadMore,
           ),
         ),
       );

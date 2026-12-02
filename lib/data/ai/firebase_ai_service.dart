@@ -16,7 +16,7 @@ import 'ai_service.dart';
 /// App Check and the signed-in user go with each request only so Firebase
 /// can block abuse and apply the per-user rate limit. They are not part of
 /// the prompt, so the AI never sees who she is.
-class FirebaseAiService implements AiService {
+class FirebaseAiService extends AiService {
   FirebaseAiService({FirebaseAI? ai}) : _given = ai;
 
   final FirebaseAI? _given;
@@ -66,10 +66,10 @@ class FirebaseAiService implements AiService {
   }
 
   @override
-  Future<GuideAnswer> askGuide({
+  Future<GuideAnswer> sendGuide({
     required String question,
     required String knowledge,
-    List<AiTurn> history = const [],
+    required List<AiTurn> history,
   }) async {
     // Only the last turns, so a chat never grows past AiConfig.maxTurns.
     final keep = (AiConfig.maxTurns - 1) * 2;
@@ -92,7 +92,7 @@ class FirebaseAiService implements AiService {
           turn.fromUser
               ? Content.text(turn.text)
               : Content.model([TextPart(turn.text)]),
-        Content.text(clip(question)),
+        Content.text(question),
       ],
       temperature: 0.3,
     );
@@ -100,8 +100,8 @@ class FirebaseAiService implements AiService {
   }
 
   @override
-  Future<KinderText> kinderWords({
-    String title = '',
+  Future<KinderText> sendKinder({
+    required String title,
     required String content,
   }) async {
     final json = await _json(
@@ -117,7 +117,7 @@ class FirebaseAiService implements AiService {
   }
 
   @override
-  Future<BuddyAnswer> buddyReply({
+  Future<BuddyAnswer> sendBuddy({
     required String title,
     required String content,
     required String category,
@@ -153,8 +153,8 @@ class FirebaseAiService implements AiService {
   }
 
   @override
-  Future<BuddyReview> reviewSuggestion({
-    String title = '',
+  Future<BuddyReview> sendReview({
+    required String title,
     required String content,
   }) async {
     final json = await _json(
@@ -170,14 +170,6 @@ class FirebaseAiService implements AiService {
       temperature: 0.2,
     );
     return BuddyReview.fromJson(json);
-  }
-
-  /// What she typed, cut to AiConfig.maxInputChars.
-  static String clip(String text) {
-    final t = text.trim();
-    return t.length <= AiConfig.maxInputChars
-        ? t
-        : t.substring(0, AiConfig.maxInputChars);
   }
 
   /// One request with a JSON answer (structured output). Every error comes

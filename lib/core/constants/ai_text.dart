@@ -98,17 +98,32 @@ class AiText {
   /// Privacy centre ("Who can see what").
   static const String aiPrivacyTitle = 'AI demo features';
   static const String aiPrivacy =
-      'AI demo features send only what you type into Looma Guide or Kinder '
-      'words, and (when Looma Buddy is on) new posts, to Google\'s Gemini '
-      'AI. Google may review it to improve its AI. Nothing else is sent, '
-      'and Looma does not save these chats.';
+      "What goes to Google's Gemini AI, and nothing else:\n"
+      '• Looma Guide: your question (up to 300 characters), the earlier '
+      "messages of that chat, and Looma's own guides and help lines.\n"
+      '• Kinder words: the post or reply you are writing (up to 1,500 '
+      'characters; the rest stays on your phone).\n'
+      "• Looma Buddy (only while a moderator has it on): a new post's "
+      'title, text and category (up to 1,500 characters).\n'
+      '• Ask Buddy (moderators): the reported post or reply (up to 1,500 '
+      'characters).\n'
+      'Never sent: your name, email, birth year, account, journal, mood log, '
+      'safety plan or chat profile. Text that sounds like someone may be in '
+      'danger is never sent (Looma shows the help lines instead), and '
+      'neither is text with a phone number, an email, an IC number or a '
+      'link. Your sign-in goes with each request only so Firebase can limit '
+      'how often the AI is used; the AI does not read it. Google may review '
+      'what is sent to improve its AI. Looma does not save these chats.';
 
   /// Privacy centre.
   static const String buddyPrivacyTitle = 'Looma Buddy (AI demo)';
   static const String buddyPrivacy =
-      'Looma Buddy is an AI. When Buddy is on, new posts (title, text and '
-      'category, never your name or email) are sent to Google\'s Gemini AI '
-      'to write a reply. Google may review this to improve its AI.';
+      'Looma Buddy is an AI, always labelled AI. While a moderator has Buddy '
+      "on, a new post's title, text and category (never your name or email) "
+      "are sent to Google's Gemini AI to write one reply. Posts that sound "
+      'like someone may be in danger, or that have personal details or a '
+      'link, are never sent. Google may review what is sent to improve its '
+      'AI.';
 
   /// Buddy desk (moderators).
   static const String deskTitle = 'Buddy desk';
@@ -154,6 +169,8 @@ class AiText {
   static String logBusy(String title) => 'Skipped (AI busy): $title';
   static String logRejected(String title) =>
       'Not posted (the reply failed the checks): $title';
+  static String logPersonal(String title) =>
+      'Skipped (personal details): $title';
   static String logFailed(String title) =>
       'Skipped (something went wrong): $title';
 
@@ -178,8 +195,15 @@ class AiText {
 
   static const String failed = 'Something went wrong. Please try again.';
 
+  /// The gate refused it (personal details or a link; danger words are
+  /// caught on screen first, with the help lines).
+  static const String refused =
+      'Not sent to the AI: it has personal details or a link. Please remove '
+      'them first.';
+
   /// What to show for an [AiException] from [feature] (e.g. "Looma Guide").
   static String forError(AiErrorKind kind, String feature) => switch (kind) {
+    AiErrorKind.refused => refused,
     AiErrorKind.offline => offline(feature),
     AiErrorKind.busy => busy(feature),
     AiErrorKind.timeout ||

@@ -128,3 +128,45 @@ class AliasGenerator {
   /// The shape firestore.rules accepts for a key.
   static final RegExp keyPattern = RegExp(r'^[0-9a-f]{64}$');
 }
+
+/// Names on posts, replies and chat profiles must be plain Latin letters,
+/// so nobody can fake "Looma Team" or "Looma Buddy" with lookalike letters
+/// (Cyrillic "о", Greek "ο", fancy Unicode) or digits ("L00ma Team").
+///
+/// firestore.rules has the same checks (`aliasAllowed`, `isReservedAlias`).
+/// Change both together.
+class AliasRules {
+  AliasRules._();
+
+  /// Letters, digits, spaces and . _ ' - only (what the app ever writes).
+  static final RegExp _latin = RegExp(r"^[A-Za-z0-9 ._'-]+$");
+
+  static bool isLatin(String alias) => _latin.hasMatch(alias);
+
+  /// Lower case, lookalike digits turned into letters, then letters only:
+  /// "L00ma-Team" → "loomateam".
+  static String squash(String alias) => alias
+      .toLowerCase()
+      .replaceAll('0', 'o')
+      .replaceAll(RegExp(r'[1!|]'), 'l')
+      .replaceAll('3', 'e')
+      .replaceAll('4', 'a')
+      .replaceAll('5', 's')
+      .replaceAll('7', 't')
+      .replaceAll(RegExp('[^a-z]'), '');
+
+  /// Reads as "Looma Team" or "Looma Buddy", however it is written.
+  static bool isReserved(String alias) {
+    final s = squash(alias);
+    return s == 'loomateam' || s == 'loomabuddy';
+  }
+
+  /// What a name read from the database is shown as. The real team and
+  /// Buddy names stay; anything with non-Latin letters, or a lookalike of
+  /// a reserved name, is shown as [fallback] instead.
+  static String display(String alias, {String fallback = 'Member'}) {
+    if (alias == 'Looma Team' || alias == 'Looma Buddy') return alias;
+    if (!isLatin(alias) || isReserved(alias)) return fallback;
+    return alias;
+  }
+}

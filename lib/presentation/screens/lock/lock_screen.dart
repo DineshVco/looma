@@ -174,6 +174,9 @@ class _Key extends StatelessWidget {
 /// [onForgot] null hides "Forgot PIN" (e.g. when only confirming the PIN
 /// before opening the safety plan).
 class LockScreen extends StatefulWidget {
+  /// What screen readers say for the fingerprint / face button.
+  static const String biometricLabel = 'Unlock with fingerprint or Face ID';
+
   const LockScreen({
     super.key,
     required this.lock,
@@ -341,11 +344,20 @@ class _LockScreenState extends State<LockScreen>
                     extraKey:
                         widget.lock.biometrics
                             ? Center(
-                              child: IconButton(
-                                iconSize: 30,
-                                onPressed: waiting ? null : _biometrics,
-                                icon: const Icon(AppIcons.fingerprint),
-                                tooltip: null,
+                              // Screen readers say what it does (the icon
+                              // alone says nothing).
+                              child: Semantics(
+                                button: true,
+                                enabled: !waiting,
+                                label: LockScreen.biometricLabel,
+                                excludeSemantics: true,
+                                child: IconButton(
+                                  key: const ValueKey('biometric-unlock'),
+                                  iconSize: 30,
+                                  onPressed: waiting ? null : _biometrics,
+                                  icon: const Icon(AppIcons.fingerprint),
+                                  tooltip: null,
+                                ),
                               ),
                             )
                             : null,

@@ -75,12 +75,14 @@ class AiUsage extends ChangeNotifier {
 }
 
 /// Wraps the real [AiService] and counts every request in [AiUsage].
-class CountingAiService implements AiService {
+class CountingAiService extends AiService {
   CountingAiService(this.inner, this.usage);
 
   final AiService inner;
   final AiUsage usage;
 
+  /// Counted only once the gate let it through (a refused call never
+  /// reaches Google).
   Future<T> _count<T>(Future<T> Function() call) {
     // Counting must never break (or escape from) a request.
     try {
@@ -89,13 +91,16 @@ class CountingAiService implements AiService {
     return call();
   }
 
+  // The text has already passed the gate (in this class's public calls).
+  // ignore_for_file: invalid_use_of_protected_member
+
   @override
-  Future<GuideAnswer> askGuide({
+  Future<GuideAnswer> sendGuide({
     required String question,
     required String knowledge,
-    List<AiTurn> history = const [],
+    required List<AiTurn> history,
   }) => _count(
-    () => inner.askGuide(
+    () => inner.sendGuide(
       question: question,
       knowledge: knowledge,
       history: history,
@@ -103,19 +108,19 @@ class CountingAiService implements AiService {
   );
 
   @override
-  Future<KinderText> kinderWords({
-    String title = '',
+  Future<KinderText> sendKinder({
+    required String title,
     required String content,
-  }) => _count(() => inner.kinderWords(title: title, content: content));
+  }) => _count(() => inner.sendKinder(title: title, content: content));
 
   @override
-  Future<BuddyAnswer> buddyReply({
+  Future<BuddyAnswer> sendBuddy({
     required String title,
     required String content,
     required String category,
     required String knowledge,
   }) => _count(
-    () => inner.buddyReply(
+    () => inner.sendBuddy(
       title: title,
       content: content,
       category: category,
@@ -124,8 +129,8 @@ class CountingAiService implements AiService {
   );
 
   @override
-  Future<BuddyReview> reviewSuggestion({
-    String title = '',
+  Future<BuddyReview> sendReview({
+    required String title,
     required String content,
-  }) => _count(() => inner.reviewSuggestion(title: title, content: content));
+  }) => _count(() => inner.sendReview(title: title, content: content));
 }

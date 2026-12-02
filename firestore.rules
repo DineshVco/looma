@@ -88,6 +88,25 @@ service cloud.firestore {
       return /databases/$(database)/documents/posts/$(postId);
     }
 
+    // The post's author has started deleting it (she sets deleting: true
+    // first). Only then may she delete other members' replies, reply
+    // authors, "Me too" taps and votes under it, and nothing new can be
+    // added.
+    function isDeleting(postId) {
+      return get(postPath(postId)).data.get('deleting', false) == true;
+    }
+
+    function authorIsDeleting(postId) {
+      return isAuthorOf(postId) && isDeleting(postId);
+    }
+
+    // Her first step when deleting her post: only the flag changes.
+    function isStartDeleteUpdate(postId) {
+      return isAuthorOf(postId)
+        && changedKeys().hasOnly(['deleting'])
+        && request.resource.data.deleting == true;
+    }
+
     // Hidden (3 reports) or removed (by a moderator) items are seen only by
     // moderators and by the author of the discussion. A missing status
     // counts as visible (older data).
@@ -121,19 +140,34 @@ service cloud.firestore {
     //
     // "Looma Buddy" (the AI helper, labelled AI everywhere) is reserved the
     // same way: only a moderator's Buddy desk can write as Buddy.
+    // Lower case, lookalike digits as letters, then letters only:
+    // "L00ma-Team" -> "loomateam". (lib/core/utils/alias.dart: AliasRules.)
+    function squash(alias) {
+      return alias.lower()
+        .replace('0', 'o').replace('[1!|]', 'l').replace('3', 'e')
+        .replace('4', 'a').replace('5', 's').replace('7', 't')
+        .replace('[^a-z]', '');
+    }
+
+    // Plain Latin letters only, so nobody can fake a name with lookalike
+    // letters (Cyrillic "о", Greek "ο", fancy Unicode).
+    function isLatinAlias(alias) {
+      return alias.matches("[A-Za-z0-9 ._'-]+");
+    }
+
     function isBuddyAlias(alias) {
-      return alias.lower().replace('[^a-z]', '') == 'loomabuddy';
+      return squash(alias) == 'loomabuddy';
     }
 
     function isReservedAlias(alias) {
-      return alias.lower().replace('[^a-z]', '') == 'loomateam'
-        || isBuddyAlias(alias);
+      return squash(alias) == 'loomateam' || isBuddyAlias(alias);
     }
 
-    // Only moderators may write as "Looma Team" or "Looma Buddy" from the
-    // app (Small wins threads, answers in Ask Looma, the Buddy desk).
+    // Latin letters only; and only moderators may write as "Looma Team" or
+    // "Looma Buddy" from the app (Small wins threads, answers in Ask Looma,
+    // the Buddy desk).
     function aliasAllowed(alias) {
-      return !isReservedAlias(alias) || isModerator();
+      return isLatinAlias(alias) && (!isReservedAlias(alias) || isModerator());
     }
 
     // A reply as Looma Buddy carries isAi: true, and only Buddy may carry
@@ -323,7 +357,8 @@ service cloud.firestore {
         isMeTooUpdate(postId) ||
         isVoteUpdate(postId) ||
         isReplyCountUpdate(postId) ||
-        isModeratorUpdate()
+        isModeratorUpdate() ||
+        isStartDeleteUpdate(postId)
       );
       allow delete: if isAuthorOf(postId);
 
@@ -363,6 +398,7 @@ service cloud.firestore {
               request.resource.data.parentCommentId is string)
           && get(/databases/$(database)/documents/posts/$(postId))
                .data.get('status', 'visible') == 'visible'
+          && !isDeleting(postId)
           // The reply count goes up by one in the same write.
           && getAfter(postPath(postId)).data.get('commentCount', 0) ==
                get(postPath(postId)).data.get('commentCount', 0) + 1
@@ -374,13 +410,13 @@ service cloud.firestore {
         // moderator keeps or removes it. Nothing else about a reply changes.
         allow update: if (isWomanMember() && isReplyReportUpdate(postId, commentId))
           || isReplyModeratorUpdate();
-        // Its writer, or the author of the discussion (deleting her post
-        // removes the replies under it first).
+        // Its writer, or the author of the discussion, but only while she
+        // deletes her post (deleting: true is set first).
         allow delete: if (signedIn() &&
           exists(/databases/$(database)/documents/posts/$(postId)/commentAuthors/$(commentId)) &&
           get(/databases/$(database)/documents/posts/$(postId)/commentAuthors/$(commentId))
             .data.authorId == request.auth.uid)
-          || isAuthorOf(postId);
+          || authorIsDeleting(postId);
       }
 
       match /commentAuthors/{commentId} {
@@ -394,11 +430,11 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow read: if signedIn() &&
           resource.data.authorId == request.auth.uid;
-        // Its owner, or the author of the discussion when she deletes it
+        // Its owner, or the author of the discussion while she deletes it
         // (she deletes by id, without reading who wrote the reply).
         allow delete: if (signedIn() &&
           resource.data.authorId == request.auth.uid)
-          || isAuthorOf(postId);
+          || authorIsDeleting(postId);
         allow update: if false;
       }
 
@@ -410,13 +446,14 @@ service cloud.firestore {
       match /reactions/{key} {
         allow get: if isWomanMember()
           && (key == reactionKeyOf(postId) || key == request.auth.uid);
-        allow list: if isAuthorOf(postId);
+        allow list: if authorIsDeleting(postId);
         allow create: if isWomanMember() && key == reactionKeyOf(postId)
           && request.resource.data.keys().hasOnly(['createdAt'])
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && !isDeleting(postId);
         allow delete: if (signedIn()
             && (key == reactionKeyOf(postId) || key == request.auth.uid))
-          || isAuthorOf(postId);
+          || authorIsDeleting(postId);
         allow update: if false;
       }
 
@@ -428,16 +465,17 @@ service cloud.firestore {
         allow get: if isWomanMember() && voteKey == voteKeyOf(postId);
         // Only the post author, only to delete her post (vote keys and
         // times say nothing about who voted or for what).
-        allow list: if isAuthorOf(postId);
+        allow list: if authorIsDeleting(postId);
         allow create: if isWomanMember()
           && voteKey == voteKeyOf(postId)
+          && !isDeleting(postId)
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time
           && get(/databases/$(database)/documents/posts/$(postId)).data.get('type', '') == 'poll'
           && total(getAfter(/databases/$(database)/documents/posts/$(postId)).data.voteCounts) ==
                total(get(/databases/$(database)/documents/posts/$(postId)).data.voteCounts) + 1;
         allow update: if false;
-        allow delete: if isAuthorOf(postId);
+        allow delete: if authorIsDeleting(postId);
       }
     }
 
@@ -694,6 +732,7 @@ service cloud.firestore {
         && d.alias is string
         && d.alias.matches('[A-Za-z0-9 _.-]{3,20}')
         && !d.alias.matches('.*[0-9]{7,}.*')
+        && !isReservedAlias(d.alias)
         && noContact(d.alias)
         && d.avatarId in ['cat_01', 'cat_02', 'cat_03', 'cat_04', 'cat_05',
                           'cat_06', 'cat_07', 'cat_08', 'cat_09', 'cat_10',

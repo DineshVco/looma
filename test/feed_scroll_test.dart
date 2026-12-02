@@ -57,9 +57,16 @@ class _FakeRepo extends PostRepository {
   @override
   Stream<String?> watchGreetingName() => Stream.value('Bee');
 
+  /// Every limit the screen asked for.
+  final limits = <int>[];
+
+  /// Give only [limit] posts, like Firestore (the scroll tests want all).
+  bool honourLimit = false;
+
   @override
-  Stream<List<Post>> watchFeed() async* {
-    yield posts;
+  Stream<List<Post>> watchFeed({int limit = PostRepository.feedPage}) async* {
+    limits.add(limit);
+    yield honourLimit ? posts.take(limit).toList() : posts;
     yield* _updates.stream;
   }
 
@@ -96,6 +103,7 @@ Future<_FakeRepo> _pumpHome(
   List<Post>? posts,
   bool sixInchPhone = false,
   bool reduceMotion = false,
+  bool honourLimit = false,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -104,7 +112,7 @@ Future<_FakeRepo> _pumpHome(
     tester.view.padding = const FakeViewPadding(top: 141, bottom: 102);
   }
   addTearDown(tester.view.reset);
-  final repo = _FakeRepo();
+  final repo = _FakeRepo()..honourLimit = honourLimit;
   if (posts != null) repo.posts = posts;
   await tester.pumpWidget(
     MultiProvider(
@@ -558,5 +566,43 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
+  });
+
+  group('Load more', () {
+    testWidgets('20 posts first, then 20 more with "Load more"', (
+      tester,
+    ) async {
+      final repo = await _pumpHome(tester, honourLimit: true);
+      expect(repo.limits.first, 20);
+
+      // At the end of the first 20: post 19, then "Load more".
+      final more = find.byKey(const ValueKey('load-more'));
+      await tester.scrollUntilVisible(more, 600, scrollable: _feed);
+      await tester.pumpAndSettle();
+      expect(find.text('Post number 19', skipOffstage: false), findsOneWidget);
+      expect(find.text('Post number 20', skipOffstage: false), findsNothing);
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(repo.limits.last, 40);
+      await tester.scrollUntilVisible(
+        find.text('Post number 20'),
+        300,
+        scrollable: _feed,
+      );
+      expect(find.text('Post number 20'), findsOneWidget);
+    });
+
+    testWidgets('no "Load more" when fewer than 20 came back', (tester) async {
+      await _pumpHome(
+        tester,
+        honourLimit: true,
+        posts: _posts().take(7).toList(),
+      );
+      expect(
+        find.byKey(const ValueKey('load-more'), skipOffstage: false),
+        findsNothing,
+      );
+    });
   });
 }

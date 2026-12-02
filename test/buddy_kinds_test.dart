@@ -329,7 +329,8 @@ void main() {
       'a joke that hides pain: gentle reply, never playful, flagged',
       () async {
         final r = await _run(
-          _post('lol', 'I just want to disappear haha'),
+          // Not in the danger word list, so only the AI can spot it.
+          _post('lol', 'everything is pointless anyway haha 🙃'),
           BuddyAnswer.fromJson({
             'kind': 'joke',
             'needsReview': true,
@@ -364,6 +365,16 @@ void main() {
         expect(r.store.replies['p1'], BuddyReplyCheck.helpLinesReply(_library));
       },
     );
+
+    test('"lol I just want to disappear haha": caught before the AI', () async {
+      final r = await _run(
+        _post('lol', 'I just want to disappear haha'),
+        const BuddyAnswer(kind: BuddyPostKind.joke, reply: 'Same 😂'),
+      );
+      expect(r.ai.calls, isEmpty);
+      expect(r.store.reports['p1'], AiText.reasonCare);
+      expect(r.store.replies['p1'], BuddyReplyCheck.helpLinesReply(_library));
+    });
 
     test('distress words never reach the AI, even as a "joke"', () async {
       final r = await _run(

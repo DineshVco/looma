@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../core/utils/alias.dart';
 
 /// A discussion post.
 ///
@@ -59,10 +60,13 @@ class Post {
 
     return Post(
       id: id,
-      alias:
-          (data['alias'] as String?) ??
-          (data['displayName'] as String?) ??
-          'Anonymous',
+      // Lookalike names ("Lооma Team" with Cyrillic letters) are never
+      // shown as written.
+      alias: AliasRules.display(
+        (data['alias'] as String?) ??
+            (data['displayName'] as String?) ??
+            'Anonymous',
+      ),
       categoryId: data['categoryId'] as String? ?? '',
       title: data['title'] as String? ?? '',
       content: data['content'] as String? ?? '',

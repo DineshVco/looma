@@ -55,6 +55,7 @@ dependencies:
   # newer versions pull in package_info_plus 9, which needs Kotlin 2.2
   # (this project builds Android with Kotlin 1.8).
   wakelock_plus: ">=1.2.8 <1.3.0"
+  characters: ^1.4.0
 
 
 

@@ -1,41 +1,123 @@
 import 'dart:async';
 
-/// What the screens use to talk to the AI. Screens only ever see this
-/// interface: [FirebaseAiService] is the real one, [FakeAiService] is for
-/// tests.
+import 'package:flutter/foundation.dart' show nonVirtual, protected;
+
+import 'ai_config.dart';
+import 'ai_input_check.dart';
+
+/// What the screens use to talk to the AI. [FirebaseAiService] is the real
+/// one, [FakeAiService] is for tests.
+///
+/// Every public call goes through ONE gate first ([AiSafetyGate.pass]): danger
+/// words (never sent; callers show the help lines), personal details
+/// (phone numbers, emails, IC numbers, links: never sent), and a safe
+/// length cut (Looma Guide 300 characters, everything else 1,500). The
+/// public methods cannot be overridden ([nonVirtual]); a service only
+/// implements the protected `send...` methods, which receive text that has
+/// already passed the gate. So no screen can skip it.
 ///
 /// Privacy (LOOMA_AI_SPEC rule 3): callers pass only what she typed, or a
 /// post's title, text and category. Never her name, email, birthday, user
 /// id, journal, mood log, safety plan or chat profile. Nothing here is
 /// stored: a conversation is the list the screen keeps in memory.
-abstract interface class AiService {
+abstract class AiService {
+  const AiService();
+
   /// Looma Guide: answers [question] only from [knowledge] (verified guides,
   /// the directory and how Looma works). [history] is the chat so far,
   /// oldest first.
+  @nonVirtual
   Future<GuideAnswer> askGuide({
     required String question,
     required String knowledge,
     List<AiTurn> history = const [],
-  });
+  }) async {
+    final [q] = AiSafetyGate.pass([question], maxChars: AiConfig.maxInputChars);
+    return sendGuide(
+      question: q,
+      knowledge: knowledge,
+      history: [
+        for (final t in history)
+          t.fromUser
+              ? AiTurn.user(AiSafetyGate.cut(t.text, AiConfig.maxInputChars))
+              : AiTurn.ai(AiSafetyGate.cut(t.text, AiConfig.maxOtherChars)),
+      ],
+    );
+  }
 
   /// Kinder words: the same post or reply said without insults.
   /// [title] is empty for replies.
-  Future<KinderText> kinderWords({String title = '', required String content});
+  @nonVirtual
+  Future<KinderText> kinderWords({
+    String title = '',
+    required String content,
+  }) async {
+    final [t, c] = AiSafetyGate.pass([
+      title,
+      content,
+    ], maxChars: AiConfig.maxOtherChars);
+    return sendKinder(title: t, content: c);
+  }
 
-  /// Looma Buddy and a new post, in ONE request: does the post need a
-  /// moderator's review, and if not, a short first reply. The app adds the
-  /// "I'm Looma Buddy, an AI" line and checks the reply before posting.
+  /// Looma Buddy and a new post, in ONE request: what kind of post it is,
+  /// does it need a moderator's review, and if not, a short first reply.
+  /// The app adds the "I'm Looma Buddy, an AI" line and checks the reply.
+  @nonVirtual
   Future<BuddyAnswer> buddyReply({
+    required String title,
+    required String content,
+    required String category,
+    required String knowledge,
+  }) async {
+    final [t, c] = AiSafetyGate.pass([
+      title,
+      content,
+    ], maxChars: AiConfig.maxOtherChars);
+    return sendBuddy(
+      title: t,
+      content: c,
+      category: category,
+      knowledge: knowledge,
+    );
+  }
+
+  /// "Ask Buddy" in the Report queue: keep or remove, and why. Only a
+  /// suggestion; a moderator decides.
+  @nonVirtual
+  Future<BuddyReview> reviewSuggestion({
+    String title = '',
+    required String content,
+  }) async {
+    final [t, c] = AiSafetyGate.pass([
+      title,
+      content,
+    ], maxChars: AiConfig.maxOtherChars);
+    return sendReview(title: t, content: c);
+  }
+
+  // Only called through the gate above.
+
+  @protected
+  Future<GuideAnswer> sendGuide({
+    required String question,
+    required String knowledge,
+    required List<AiTurn> history,
+  });
+
+  @protected
+  Future<KinderText> sendKinder({required String title, required String content});
+
+  @protected
+  Future<BuddyAnswer> sendBuddy({
     required String title,
     required String content,
     required String category,
     required String knowledge,
   });
 
-  /// "Ask Buddy" in the Report queue (Phase 4): keep or remove, and why.
-  /// Only a suggestion; a moderator decides.
-  Future<BuddyReview> reviewSuggestion({
-    String title = '',
+  @protected
+  Future<BuddyReview> sendReview({
+    required String title,
     required String content,
   });
 }
@@ -224,6 +306,9 @@ class BuddyReview {
 
 /// Why an AI call did not work. Each kind has its own message (AiText).
 enum AiErrorKind {
+  /// Never sent: danger words or personal details (see AiSafetyGate).
+  refused,
+
   /// No internet.
   offline,
 

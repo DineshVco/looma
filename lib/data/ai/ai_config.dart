@@ -32,8 +32,12 @@ class AiConfig {
   /// The free-tier requests-per-minute limit, from the same page.
   static const int minuteRequestLimit = 15;
 
-  /// Longest message she can type to the AI.
+  /// Longest message she can type to the AI (Looma Guide).
   static const int maxInputChars = 300;
+
+  /// Longest text sent for every other AI call (Kinder words, a Buddy
+  /// reply, Ask Buddy). Longer text is cut safely (see AiSafetyGate).
+  static const int maxOtherChars = 1500;
 
   /// Longest chat (her message + the answer = one turn). After this the
   /// chat starts fresh.

@@ -85,10 +85,10 @@ class _SlowAi extends FakeAiService {
   final release = Completer<void>();
 
   @override
-  Future<GuideAnswer> askGuide({
+  Future<GuideAnswer> sendGuide({
     required String question,
     required String knowledge,
-    List<AiTurn> history = const [],
+    required List<AiTurn> history,
   }) async {
     calls.add('askGuide: $question');
     await release.future;

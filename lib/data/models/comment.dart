@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../core/utils/alias.dart';
 
 /// A reply inside a discussion. Like posts, it carries no author id.
 class Comment {
@@ -54,10 +55,13 @@ class Comment {
     return Comment(
       id: id,
       postId: postId,
-      alias:
-          (data['alias'] as String?) ??
-          (data['displayName'] as String?) ??
-          'Anonymous',
+      // Lookalike names ("Lооma Team" with Cyrillic letters) are never
+      // shown as written.
+      alias: AliasRules.display(
+        (data['alias'] as String?) ??
+            (data['displayName'] as String?) ??
+            'Anonymous',
+      ),
       content: data['content'] as String? ?? '',
       timestamp: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
       parentCommentId: data['parentCommentId'] as String?,

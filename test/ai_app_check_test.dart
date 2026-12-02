@@ -67,7 +67,7 @@ class _SlowAi extends FakeAiService {
   final pending = Completer<BuddyAnswer>();
 
   @override
-  Future<BuddyAnswer> buddyReply({
+  Future<BuddyAnswer> sendBuddy({
     required String title,
     required String content,
     required String category,

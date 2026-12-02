@@ -10,9 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:women_community_support/core/constants/ai_text.dart';
 import 'package:women_community_support/core/theme/app_theme.dart';
 import 'package:women_community_support/data/ai/ai_config.dart';
+import 'package:women_community_support/data/ai/ai_input_check.dart'
+    show AiSafetyGate;
 import 'package:women_community_support/data/ai/ai_service.dart';
 import 'package:women_community_support/data/ai/fake_ai_service.dart';
-import 'package:women_community_support/data/ai/firebase_ai_service.dart';
 import 'package:women_community_support/presentation/providers/app_settings.dart';
 import 'package:women_community_support/presentation/providers/theme_provider.dart';
 import 'package:women_community_support/presentation/screens/profile_screen.dart'
@@ -46,8 +47,8 @@ void main() {
     });
 
     test('what she types is cut to 300 characters', () {
-      expect(FirebaseAiService.clip('  hi  '), 'hi');
-      expect(FirebaseAiService.clip('a' * 500).length, 300);
+      expect(AiSafetyGate.cut('  hi  ', AiConfig.maxInputChars), 'hi');
+      expect(AiSafetyGate.cut('a' * 500, AiConfig.maxInputChars).length, 300);
     });
   });
 
