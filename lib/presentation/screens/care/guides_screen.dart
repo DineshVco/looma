@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/ai_text.dart';
 import '../../../core/constants/helplines.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -10,12 +11,14 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../data/content_library.dart';
+import '../../providers/app_settings.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/floating_illustration.dart';
 import '../../widgets/ios.dart';
 import '../../widgets/quick_exit_button.dart';
 import '../help_screen.dart';
+import 'looma_guide_screen.dart';
 import '../../../core/theme/app_icons.dart';
 
 /// Loads the bundled library once per app run.
@@ -191,6 +194,38 @@ class _GuidesScreenState extends State<GuidesScreen> {
                             onTap: () => _open(g),
                           ),
                       ],
+                    ),
+                  // AI demo: only when AI is on (Me → Settings).
+                  if (AppSettings.aiOn(context))
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.lg),
+                      child: Center(
+                        child: CupertinoButton(
+                          onPressed: () => openLoomaGuide(context),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                AppIcons.sparkle,
+                                size: 18,
+                                color: palette.text,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  AiText.guideLink,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: palette.text,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: palette.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                 ],
               );

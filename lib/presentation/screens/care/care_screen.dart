@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/ai_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -10,6 +11,8 @@ import '../../../data/content_library.dart';
 import '../../../data/help_lines.dart';
 import '../../../data/models/category.dart';
 import '../../../data/today_for_you.dart';
+import '../../providers/app_settings.dart';
+import '../../widgets/ai_tag.dart';
 import '../../widgets/app_lock_gate.dart';
 import '../../widgets/check_in_row.dart';
 import '../../widgets/content_width.dart';
@@ -27,6 +30,7 @@ import 'directory_screen.dart';
 import 'ground_screen.dart';
 import 'guides_screen.dart';
 import 'journal_screen.dart';
+import 'looma_guide_screen.dart';
 import 'mood_screen.dart';
 import '../../../core/theme/app_icons.dart';
 
@@ -297,6 +301,16 @@ class _CareScreenState extends State<CareScreen> {
                 GroupedSection(
                   header: 'Guides',
                   children: [
+                    // AI demo: only when AI is on (Me → Settings).
+                    if (AppSettings.aiOn(context))
+                      GroupedRow(
+                        icon: AppIcons.sparkle,
+                        tint: palette.blush,
+                        title: AiText.guideName,
+                        titleTag: const AiTag(),
+                        subtitle: AiText.guideSubtitle,
+                        onTap: () => openLoomaGuide(context),
+                      ),
                     GroupedRow(
                       icon: AppIcons.guides,
                       tint: palette.categoryFill('education'),

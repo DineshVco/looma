@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/ai/ai_config.dart';
+
 /// Which screen Quick exit shows.
 enum QuickExitScreen {
   weather('Weather'),
@@ -11,7 +13,7 @@ enum QuickExitScreen {
 }
 
 /// Settings from the Me tab: Gentle mode, Reduce motion, the Quick exit
-/// screen and the weather city. Stored on the phone only
+/// screen, the weather city and AI demo features. Stored on the phone only
 /// (SharedPreferences), never in Firestore.
 class AppSettings extends ChangeNotifier {
   AppSettings({
@@ -19,10 +21,12 @@ class AppSettings extends ChangeNotifier {
     bool reduceMotion = false,
     QuickExitScreen quickExitScreen = QuickExitScreen.weather,
     String weatherCity = defaultCity,
+    bool aiFeatures = true,
   }) : _gentleMode = gentleMode,
        _reduceMotion = reduceMotion,
        _quickExitScreen = quickExitScreen,
-       _weatherCity = weatherCity;
+       _weatherCity = weatherCity,
+       _aiFeatures = aiFeatures;
 
   static const String defaultCity = 'Kuala Lumpur';
   static const String quickExitKey = 'looma.settings.quickExitScreen';
@@ -30,6 +34,7 @@ class AppSettings extends ChangeNotifier {
 
   static const String gentleKey = 'looma.settings.gentleMode';
   static const String reduceMotionKey = 'looma.settings.reduceMotion';
+  static const String aiFeaturesKey = 'looma.settings.aiFeatures';
 
   static Future<AppSettings> load() async {
     try {
@@ -37,6 +42,7 @@ class AppSettings extends ChangeNotifier {
       return AppSettings(
         gentleMode: prefs.getBool(gentleKey) ?? false,
         reduceMotion: prefs.getBool(reduceMotionKey) ?? false,
+        aiFeatures: prefs.getBool(aiFeaturesKey) ?? true,
         quickExitScreen: QuickExitScreen.values.firstWhere(
           (s) => s.name == prefs.getString(quickExitKey),
           orElse: () => QuickExitScreen.weather,
@@ -99,6 +105,29 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
     await _save(reduceMotionKey, value);
   }
+
+  /// "AI demo features" in Me → Settings. On by default for the demo.
+  /// Use [aiOn] to decide whether to show an AI feature.
+  bool get aiFeatures => _aiFeatures;
+  bool _aiFeatures;
+
+  Future<void> setAiFeatures(bool value) async {
+    if (_aiFeatures == value) return;
+    _aiFeatures = value;
+    notifyListeners();
+    await _save(aiFeaturesKey, value);
+  }
+
+  /// True when AI features may show: AiConfig.enabled (the one switch in
+  /// code) AND her setting. False where no settings are provided (e.g.
+  /// widget tests), so AI never appears by accident.
+  static bool aiOn(BuildContext context, {bool enabled = AiConfig.enabled}) =>
+      enabled &&
+      (context
+              .dependOnInheritedWidgetOfExactType<AppSettingsScope>()
+              ?.notifier
+              ?.aiFeatures ??
+          false);
 
   Future<void> _save(String key, bool value) async {
     try {

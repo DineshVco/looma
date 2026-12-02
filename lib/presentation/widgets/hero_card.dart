@@ -30,6 +30,14 @@ enum HeroScene {
     if (hour >= 17 && hour < 22) return HeroScene.dusk;
     return HeroScene.night;
   }
+
+  /// Dark mode on Discuss: the warm dusk painting by day, and the night
+  /// sky with its stars and moon in the evening and late at night (both
+  /// dimmed, see HeroCard.darkDim).
+  static HeroScene forTimeDark(DateTime time) {
+    final hour = time.hour;
+    return hour >= 5 && hour < 17 ? HeroScene.dusk : HeroScene.night;
+  }
 }
 
 /// The veil that keeps text readable: strongest on the left (under the
@@ -85,15 +93,40 @@ class HeroVeil {
     darkAlphas: [0.92, 0.88, 0.85, 0.2, 0.2],
   );
 
-  static const List<HeroVeil> all = [standard, care, discuss];
+  /// The Discuss greeting card: a soft gradient only behind the text. The
+  /// smaller text ends about 70% across, the large handwritten greeting
+  /// about 78%; from there it fades to clear, so the painting shows on the
+  /// right and around the cat. It is lighter than the other veils because
+  /// in dark mode the painting is dimmed (darkDim). It still gives AA over
+  /// any spot of the painting: 4.5:1 for the small text up to [greetingSmallText],
+  /// 3:1 for the large greeting up to [greetingLargeText] (a test checks
+  /// pure black in light mode and the dimmed pure white in dark).
+  static const HeroVeil greeting = HeroVeil(
+    tinted: true,
+    textWidth: 0.78,
+    stops: [0, 0.45, 0.72, 0.8, 0.92],
+    lightAlphas: [0.88, 0.78, 0.62, 0.5, 0],
+    darkAlphas: [0.86, 0.74, 0.62, 0.45, 0],
+  );
+
+  /// How far across the greeting card's small text (line 2, buttons,
+  /// caption) and its large greeting may reach.
+  static const double greetingSmallText = 0.72;
+  static const double greetingLargeText = 0.8;
+
+  /// How bright the painting is under the greeting veil in dark mode.
+  static const double greetingDarkDim = 0.72;
+
+  static const List<HeroVeil> all = [standard, care, discuss, greeting];
 
   /// A soft blush wash in the top left corner (light mode).
   static const double blushWash = 0.18;
 
-  /// The plain veil's colour: warm cream in light mode, near-black in dark.
+  /// The plain veil's colour: the page background (warm cream, or the
+  /// warm dark brown).
   static Color colorFor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFF0E0E0E)
+          ? const Color(0xFF1C1614)
           : const Color(0xFFFEF7F2);
 
   /// The tint's colour at [x], between the two gradient colours.
@@ -133,7 +166,21 @@ class HeroCard extends StatelessWidget {
     this.minHeight = 176,
     this.paintingScale = 1,
     this.veil = HeroVeil.standard,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.corner,
+    this.darkDim = 1,
   });
+
+  /// In dark mode the painting is shown at this brightness (1: as is), so
+  /// it stays colourful without glaring.
+  final double darkDim;
+
+  /// Space around the text.
+  final EdgeInsets padding;
+
+  /// Drawn in the bottom right corner, inside the card's rounded edge (so a
+  /// picture there is cropped by it), under the text.
+  final Widget? corner;
 
   final HeroScene scene;
 
@@ -161,12 +208,7 @@ class HeroCard extends StatelessWidget {
     final alphas = veil.alphasFor(brightness);
 
     final text = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
+      padding: padding,
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
         // The padding takes a little of the card, so the text stays well
@@ -217,7 +259,19 @@ class HeroCard extends StatelessWidget {
                 key: const ValueKey('hero-painting'),
                 scale: paintingScale,
                 alignment: Alignment.centerRight,
-                child: _Painting(scene: scene),
+                child:
+                    brightness == Brightness.dark && darkDim < 1
+                        ? ColorFiltered(
+                          key: const ValueKey('hero-dimmed'),
+                          colorFilter: ColorFilter.matrix([
+                            darkDim, 0, 0, 0, 0, //
+                            0, darkDim, 0, 0, 0, //
+                            0, 0, darkDim, 0, 0, //
+                            0, 0, 0, 1, 0,
+                          ]),
+                          child: _Painting(scene: scene),
+                        )
+                        : _Painting(scene: scene),
               ),
             ),
             // The veil: strong on the left, under the text.
@@ -274,6 +328,7 @@ class HeroCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (corner != null) corner!,
             text,
             if (onTap != null)
               Positioned.fill(

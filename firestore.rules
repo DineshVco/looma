@@ -118,14 +118,40 @@ service cloud.firestore {
     // "Looma Team" is kept for the starter posts, which are written with the
     // Admin SDK (it skips these rules). Members cannot post or reply under it,
     // in any spelling ("looma team", "LoomaTeam", "Looma-Team", ...).
-    function isReservedAlias(alias) {
-      return alias.lower().replace('[^a-z]', '') == 'loomateam';
+    //
+    // "Looma Buddy" (the AI helper, labelled AI everywhere) is reserved the
+    // same way: only a moderator's Buddy desk can write as Buddy.
+    function isBuddyAlias(alias) {
+      return alias.lower().replace('[^a-z]', '') == 'loomabuddy';
     }
 
-    // Only moderators may write as "Looma Team" from the app (Small wins
-    // threads, answers in Ask Looma).
+    function isReservedAlias(alias) {
+      return alias.lower().replace('[^a-z]', '') == 'loomateam'
+        || isBuddyAlias(alias);
+    }
+
+    // Only moderators may write as "Looma Team" or "Looma Buddy" from the
+    // app (Small wins threads, answers in Ask Looma, the Buddy desk).
     function aliasAllowed(alias) {
       return !isReservedAlias(alias) || isModerator();
+    }
+
+    // A reply as Looma Buddy carries isAi: true, and only Buddy may carry
+    // it. Buddy writes at most ONE reply per post, with the fixed id
+    // 'buddy_' + postId (a second one would be an update, which is refused),
+    // and only Buddy may use that id. Buddy never answers inside a thread.
+    function buddyReplyOk(postId, commentId) {
+      let d = request.resource.data;
+      let buddy = isBuddyAlias(d.alias);
+      return (!('isAi' in d) || d.isAi == true)
+        && buddy == ('isAi' in d)
+        && commentId.matches('buddy_.*') == buddy
+        && (!buddy || (commentId == 'buddy_' + postId
+                       && d.parentCommentId == null))
+        // A guide chip id: Buddy's replies only.
+        && (!('guideId' in d) || (buddy && d.guideId is string
+                                  && d.guideId.size() >= 1
+                                  && d.guideId.size() <= 80));
     }
 
     // ── polls ──
@@ -318,7 +344,7 @@ service cloud.firestore {
         allow create: if isWomanMember()
           && request.resource.data.keys().hasOnly(
                ['alias', 'content', 'timestamp', 'parentCommentId',
-                'status', 'flagCount'])
+                'status', 'flagCount', 'isAi', 'guideId'])
           && request.resource.data.keys().hasAll(
                ['alias', 'content', 'timestamp', 'parentCommentId',
                 'status', 'flagCount'])
@@ -328,6 +354,7 @@ service cloud.firestore {
           && request.resource.data.alias.size() > 0
           && request.resource.data.alias.size() <= 40
           && aliasAllowed(request.resource.data.alias)
+          && buddyReplyOk(postId, commentId)
           && request.resource.data.content is string
           && request.resource.data.content.size() >= 1
           && request.resource.data.content.size() <= 2000
@@ -477,7 +504,9 @@ service cloud.firestore {
     //
     // users/{uid} holds: lastPostAt (rate limit), isWoman (women-only
     // self-confirmation), birthYear (the YEAR only, after the age check),
-    // createdAt, and aliasKey (her secret key for post and reply aliases).
+    // createdAt, aliasKey (her secret key for post and reply aliases) and,
+    // if she chose one, callName (the name the Discuss greeting uses: 1 to
+    // 20 characters, no email address; she can change or remove it).
     // Only the owner can read, create or update it; nobody else can.
     // isWoman can only ever be set to true; birthYear, createdAt and aliasKey
     // are set once and never changed. She can delete it (account deletion),
@@ -496,7 +525,15 @@ service cloud.firestore {
       let d = request.resource.data;
       let changed = userKeysChanged();
       return d.keys().hasOnly(['lastPostAt', 'isWoman', 'birthYear', 'createdAt',
-                               'aliasKey'])
+                               'aliasKey', 'callName'])
+        // callName: optional; a short name, never an email address. The
+        // app allows 20 characters, counting an emoji as one; an emoji can
+        // be several characters here, hence the higher safety limit.
+        && (!changed.hasAny(['callName']) || !('callName' in d) || (
+             d.callName is string
+             && d.callName.size() >= 1
+             && d.callName.size() <= 80
+             && !d.callName.matches('.*@.*')))
         // aliasKey: 64 hex characters (256 random bits), set once.
         && (!changed.hasAny(['aliasKey']) || (
              (resource == null || !('aliasKey' in resource.data))
@@ -538,7 +575,28 @@ service cloud.firestore {
 
     // ───────────── reports ─────────────
 
+    // Looma Buddy (running on a moderator's Buddy desk) puts a NEW POST in
+    // the queue for a person to check. One per post (id postId + '_buddy';
+    // a second would be an update, refused). It never adds a flag, so it
+    // never hides anything: a moderator decides, as with any report.
+    function isBuddyReport(reportId) {
+      let d = request.resource.data;
+      let fields = ['postId', 'postTitle', 'reason', 'reporterId',
+                    'createdAt', 'status'];
+      return isModerator()
+        && d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+        && d.postId is string
+        && exists(postPath(d.postId))
+        && reportId == d.postId + '_buddy'
+        && d.reporterId == 'buddy'
+        && d.status == 'open'
+        && d.createdAt == request.time
+        && d.postTitle is string && d.postTitle.size() <= 120
+        && d.reason in ['Buddy: please review', 'Buddy: may need care'];
+    }
+
     match /reports/{reportId} {
+      allow create: if isBuddyReport(reportId);
       // A finished member reports a post that exists, once: the id is
       // postId + '_' + her hashed id, so a second report by her on the same
       // post would be an update, which only moderators may make.

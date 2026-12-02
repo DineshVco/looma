@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/ai_text.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/content_filter.dart';
 import '../../core/utils/haptics.dart';
+import '../../data/ai/ai_service.dart';
 import '../../core/utils/time_format.dart';
 import '../../data/content_library.dart';
 import '../../data/help_lines.dart';
 import '../../data/models/report.dart';
 import '../../data/repositories/post_repository.dart';
+import '../providers/app_settings.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/ai_tag.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/press_scale.dart';
@@ -17,6 +23,7 @@ import '../widgets/quick_exit_button.dart';
 import '../widgets/ios.dart';
 import '../widgets/post_route.dart';
 import '../widgets/skeleton.dart';
+import 'buddy_desk_screen.dart';
 import 'post_detail_screen.dart';
 
 /// Open reports, grouped by post. A moderator reads the post, then keeps it
@@ -47,8 +54,12 @@ class ModeratorScreen extends StatefulWidget {
           .reasons
           .add(report.reason);
     }
-    return items.values.toList()
-      ..sort((a, b) => a.firstReportedAt.compareTo(b.firstReportedAt));
+    // "Buddy: may need care" first (someone may be in danger), then the
+    // oldest first.
+    return items.values.toList()..sort((a, b) {
+      if (a.mayNeedCare != b.mayNeedCare) return a.mayNeedCare ? -1 : 1;
+      return a.firstReportedAt.compareTo(b.firstReportedAt);
+    });
   }
 
   const ModeratorScreen({super.key});
@@ -197,51 +208,82 @@ class _ModeratorScreenState extends State<ModeratorScreen> {
       ),
       body: SafeArea(
         child: ContentWidth(
-          child: StreamBuilder<List<Report>>(
-            stream: _openReports,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const EmptyState(
-                  title: 'Could not load reports',
-                  message:
-                      'Check your connection. Only moderators can see '
-                      'this list.',
-                );
-              }
-              if (!snapshot.hasData) {
-                return const SingleChildScrollView(
-                  child: SkeletonPostList(label: 'Loading reports'),
-                );
-              }
-
-              final items = ModeratorScreen.group(snapshot.data!);
-              if (items.isEmpty) {
-                return const EmptyState(
-                  title: 'All clear',
-                  message: 'There are no open reports right now.',
-                );
-              }
-
-              return ListView.separated(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-                itemCount: items.length,
-                separatorBuilder: (context, index) => const Divider(),
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return _ReportedRow(
-                    item: item,
-                    repo: _repo,
-                    busy: _busy.contains(item.key),
-                    onRead: () => _openPost(item.postId),
-                    onKeep: () => _decide(item, remove: false),
-                    onRemove: () => _decide(item, remove: true),
-                  );
-                },
-              );
-            },
+          child: Column(
+            children: [
+              // AI demo: the Buddy desk, only when AI is on.
+              if (AppSettings.aiOn(context))
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.md),
+                  child: GroupedSection(
+                    children: [
+                      GroupedRow(
+                        icon: AppIcons.sparkle,
+                        tint: context.palette.blush,
+                        title: AiText.deskTitle,
+                        titleTag: const AiTag(),
+                        subtitle: AiText.deskSubtitle,
+                        onTap:
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const BuddyDeskScreen(),
+                              ),
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(child: _queue()),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _queue() {
+    return StreamBuilder<List<Report>>(
+      stream: _openReports,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const EmptyState(
+            title: 'Could not load reports',
+            message:
+                'Check your connection. Only moderators can see '
+                'this list.',
+          );
+        }
+        if (!snapshot.hasData) {
+          return const SingleChildScrollView(
+            child: SkeletonPostList(label: 'Loading reports'),
+          );
+        }
+
+        final items = ModeratorScreen.group(snapshot.data!);
+        if (items.isEmpty) {
+          return const EmptyState(
+            title: 'All clear',
+            message: 'There are no open reports right now.',
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+          itemCount: items.length,
+          separatorBuilder: (context, index) => const Divider(),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return _ReportedRow(
+              item: item,
+              repo: _repo,
+              busy: _busy.contains(item.key),
+              askBuddy: AppSettings.aiOn(context),
+              onRead: () => _openPost(item.postId),
+              onKeep: () => _decide(item, remove: false),
+              onRemove: () => _decide(item, remove: true),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -263,6 +305,9 @@ class ReportedItem {
 
   bool get isReply => commentId != null;
 
+  /// Looma Buddy found that the post sounds like someone may be in danger.
+  bool get mayNeedCare => reasons.contains(AiText.reasonCare);
+
   /// Posts and each of their replies are separate items.
   String get key => commentId == null ? postId : '$postId/$commentId';
 }
@@ -275,11 +320,15 @@ class _ReportedRow extends StatelessWidget {
     required this.onRead,
     required this.onKeep,
     required this.onRemove,
+    this.askBuddy = false,
   });
 
   final ReportedItem item;
   final PostRepository repo;
   final bool busy;
+
+  /// AI demo: show "Ask Buddy".
+  final bool askBuddy;
   final VoidCallback onRead;
   final VoidCallback onKeep;
   final VoidCallback onRemove;
@@ -340,6 +389,7 @@ class _ReportedRow extends StatelessWidget {
             ),
           const SizedBox(height: AppSpacing.xs),
           Text(reasonText, style: theme.textTheme.bodySmall),
+          if (askBuddy) AskBuddy(item: item, repo: repo),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
@@ -376,6 +426,127 @@ class _ReportedRow extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Ask Buddy" (AI demo): Buddy reads the reported post or reply and
+/// suggests Keep or Remove with one short reason. Only a suggestion, only
+/// on this screen, never stored: the moderator decides as before. Text
+/// that sounds like someone may be in danger is never sent to the AI.
+class AskBuddy extends StatefulWidget {
+  const AskBuddy({super.key, required this.item, required this.repo, this.ai});
+
+  final ReportedItem item;
+  final PostRepository repo;
+
+  /// For tests; otherwise the app's AiService.
+  final AiService? ai;
+
+  @override
+  State<AskBuddy> createState() => _AskBuddyState();
+}
+
+class _AskBuddyState extends State<AskBuddy> {
+  bool _asking = false;
+  String? _verdict;
+  String? _reason;
+
+  Future<void> _ask() async {
+    final ai = widget.ai ?? context.read<AiService>();
+    setState(() {
+      _asking = true;
+      _verdict = null;
+      _reason = null;
+    });
+    String? verdict;
+    String? reason;
+    try {
+      final item = widget.item;
+      final post = await widget.repo.postFor(item.postId);
+      final reply =
+          item.isReply
+              ? await widget.repo.commentFor(item.postId, item.commentId!)
+              : null;
+      final title = item.isReply ? '' : (post?.title ?? item.title);
+      final content =
+          item.isReply ? (reply?.content ?? '') : (post?.content ?? '');
+      if (ContentFilter.suggestsDistress('$title $content')) {
+        reason = AiText.buddyNotSent;
+      } else {
+        final review = await ai.reviewSuggestion(
+          title: title,
+          content: content,
+        );
+        verdict = AiText.buddySuggests(review.verdict == BuddyVerdict.remove);
+        reason = review.reason;
+      }
+    } catch (e) {
+      reason = AiText.forError(AiException.from(e).kind, AiText.buddyName);
+    }
+    if (!mounted) return;
+    setState(() {
+      _asking = false;
+      _verdict = verdict;
+      _reason = reason;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final answered = _verdict != null || _reason != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (answered)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm + 2),
+              decoration: BoxDecoration(
+                color: palette.softFill,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const AiTag(),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          _verdict ?? AiText.buddyName,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_reason != null && _reason!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(_reason!, style: theme.textTheme.bodyMedium),
+                  ],
+                ],
+              ),
+            )
+          else
+            TextButton.icon(
+              onPressed: _asking ? null : _ask,
+              icon:
+                  _asking
+                      ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Icon(AppIcons.sparkle, size: 18),
+              label: Text(_asking ? AiText.buddyThinking : AiText.askBuddy),
+            ),
         ],
       ),
     );

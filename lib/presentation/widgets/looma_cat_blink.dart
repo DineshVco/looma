@@ -7,7 +7,7 @@ import '../../core/theme/app_motion.dart';
 
 /// The painted Looma cat head. It shows the open-eyed frame and, at random
 /// moments 3 to 5 seconds apart, cross-fades to the closed-eyed frame and
-/// back (about 150 ms): a blink.
+/// back (about 180 ms, soft but clear): a blink.
 ///
 /// It stays still (open eyes, no timers) with Reduce motion, while its
 /// screen is not visible (another page on top, another tab), while the app
@@ -27,12 +27,27 @@ class LoomaCatBlink extends StatefulWidget {
   /// Width / height of the frames.
   static const double aspect = 600 / 755;
 
-  static const Duration blink = Duration(milliseconds: 150);
+  static const Duration blink = Duration(milliseconds: 180);
   static const Duration minGap = Duration(seconds: 3);
   static const Duration maxGap = Duration(seconds: 5);
 
   /// The cats on screen; only the last one blinks.
   static final List<_LoomaCatBlinkState> _onScreen = [];
+
+  /// Changes whenever a cat appears or goes, so a cat's other movements
+  /// (see PlayfulCat) can also stop when a newer cat is on screen.
+  static final ValueNotifier<int> onScreenChanges = ValueNotifier(0);
+
+  /// True if the cat with this [key] is the newest on screen (the only one
+  /// that may move).
+  static bool isNewest(GlobalKey key) =>
+      _onScreen.isNotEmpty && identical(_onScreen.last, key.currentState);
+
+  static void _changed() {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => onScreenChanges.value++,
+    );
+  }
 
   /// How many blink timers are waiting (for tests).
   @visibleForTesting
@@ -68,6 +83,7 @@ class _LoomaCatBlinkState extends State<LoomaCatBlink>
     final previous =
         LoomaCatBlink._onScreen.isEmpty ? null : LoomaCatBlink._onScreen.last;
     LoomaCatBlink._onScreen.add(this);
+    LoomaCatBlink._changed();
     // The older cat stops blinking (after this frame: not while building).
     if (previous != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => previous._update());
@@ -128,6 +144,7 @@ class _LoomaCatBlinkState extends State<LoomaCatBlink>
     _next = null;
     final wasTop = _isTop;
     LoomaCatBlink._onScreen.remove(this);
+    LoomaCatBlink._changed();
     _blink.dispose();
     if (wasTop && LoomaCatBlink._onScreen.isNotEmpty) {
       // The cat underneath may blink again.

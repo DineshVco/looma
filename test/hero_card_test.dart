@@ -8,10 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:women_community_support/core/theme/app_colors.dart';
 import 'package:women_community_support/core/theme/app_theme.dart';
 import 'package:women_community_support/presentation/widgets/card_picture.dart';
-import 'package:women_community_support/presentation/widgets/feed_greeting.dart';
 import 'package:women_community_support/presentation/widgets/hero_card.dart';
-
-import 'support/real_fonts.dart';
 
 /// WCAG contrast ratio of two opaque colours.
 double _contrast(Color a, Color b) {
@@ -227,7 +224,9 @@ void main() {
     }
 
     test('the painting shows: each veil is strong only behind the text', () {
-      for (final veil in HeroVeil.all) {
+      // (The Discuss greeting veil is lighter over a dimmed painting; it
+      // has its own AA test in greeting_card_test.)
+      for (final veil in HeroVeil.all.where((v) => v != HeroVeil.greeting)) {
         for (final b in Brightness.values) {
           expect(veil.alphaAt(b, veil.textWidth), greaterThanOrEqualTo(0.8));
         }
@@ -335,37 +334,5 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
-  });
-
-  group('the Discuss hero with real fonts', () {
-    setUpAll(loadRealFonts);
-
-    for (final (name, hour, theme) in [
-      ('morning', 9, AppTheme.light),
-      ('afternoon', 14, AppTheme.light),
-      ('evening', 19, AppTheme.dark),
-      ('late night', 23, AppTheme.dark),
-    ]) {
-      testWidgets('$name: about 120 px, the greeting fits, cat still there', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(390, 600);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Scaffold(
-              body: FeedGreeting(now: DateTime(2026, 11, 23, hour)),
-            ),
-          ),
-        );
-        await tester.pump();
-        expect(tester.takeException(), isNull);
-        final hero = tester.getSize(find.byType(HeroCard));
-        expect(hero.height, lessThanOrEqualTo(130));
-        expect(find.byType(PeekingCat), findsOneWidget);
-      });
-    }
   });
 }

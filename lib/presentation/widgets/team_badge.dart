@@ -40,8 +40,46 @@ class TeamBadge extends StatelessWidget {
   }
 }
 
-/// The alias (for the team: just the black badge), then e.g. " · 2h",
-/// on one line.
+/// "Looma Buddy", the AI helper (AI demo). The rules let only a
+/// moderator's Buddy desk write under it, so the AI badge can be trusted.
+class LoomaBuddy {
+  LoomaBuddy._();
+
+  static const String alias = 'Looma Buddy';
+
+  static bool isBuddy(String alias) => alias == LoomaBuddy.alias;
+}
+
+/// A small "AI" pill next to Looma Buddy's name, in the same style as the
+/// "Looma Team" pill. Buddy must always show it is AI.
+class AiBadge extends StatelessWidget {
+  const AiBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: palette.primary,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'AI',
+        semanticsLabel: 'AI, not a person',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: palette.onPrimary,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// The alias (for the team: just the black badge; for Looma Buddy: the
+/// name and the AI badge), then e.g. " · 2h", on one line.
 class AliasLine extends StatelessWidget {
   const AliasLine({
     super.key,
@@ -80,6 +118,10 @@ class AliasLine extends StatelessWidget {
         if (team) ...[
           if (showText) const SizedBox(width: 6),
           const TeamBadge(),
+        ],
+        if (LoomaBuddy.isBuddy(alias)) ...[
+          const SizedBox(width: 6),
+          const AiBadge(),
         ],
         Flexible(
           child: Text(

@@ -4,8 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/ai_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../data/ai/ai_config.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../data/auth/sign_in_cancel.dart';
 import '../../../data/local_private_data.dart';
@@ -56,6 +58,12 @@ class PrivacyCentreScreen extends StatefulWidget {
 
   /// The text blocks, kept here so a test can check the honest parts.
   static const List<(String, String)> sections = [
+    ...baseSections,
+    if (AiConfig.enabled) (AiText.aiPrivacyTitle, AiText.aiPrivacy),
+    if (AiConfig.enabled) (AiText.buddyPrivacyTitle, AiText.buddyPrivacy),
+  ];
+
+  static const List<(String, String)> baseSections = [
     (
       'What other women can see',
       'In Discuss: your posts and replies, under a random alias that changes '
@@ -76,8 +84,9 @@ class PrivacyCentreScreen extends StatefulWidget {
       'To be honest about the limits: the person who runs Looma\'s database '
           'can technically see everything stored in it. That includes your '
           'email (and, if you use Google, the name on your Google account), '
-          'your birth year, which posts and replies are yours, your '
-          'saved posts and your chat profile. Avoid sharing names, places or '
+          'the name you asked Looma to call you, your birth year, which '
+          'posts and replies are yours, your saved posts and your chat '
+          'profile. Avoid sharing names, places or '
           'details that could identify you or others.',
     ),
     (

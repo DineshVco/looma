@@ -107,7 +107,7 @@ void main() {
         if (_closed(tester) > 0) closedFor += 10;
       }
       expect(closedFor, greaterThan(0));
-      expect(closedFor, lessThanOrEqualTo(160));
+      expect(closedFor, lessThanOrEqualTo(190)); // about 180 ms
       expect(LoomaCatBlink.pendingTimers, 1); // the next blink is planned
     });
 
