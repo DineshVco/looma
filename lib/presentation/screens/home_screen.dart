@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/private_tool_gate.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_spacing.dart';
@@ -18,7 +20,6 @@ import '../widgets/community_cards.dart';
 import '../widgets/content_width.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fade_slide_in.dart';
-import '../../data/encrypted_box.dart';
 import 'care/breathe_screen.dart';
 import 'care/mood_screen.dart';
 import '../widgets/feed_greeting.dart';
@@ -238,10 +239,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return false;
   }
 
-  /// "Check in" on the greeting card: the mood check-in (on the web, the
-  /// same note as in Care: it is kept only in the phone app).
-  void _openCheckIn() {
-    if (EncryptedBox.explainOnWeb(context)) return;
+  /// "Check in" on the greeting card: the mood check-in (the same gate as
+  /// in Care: a laptop browser gets a note, a phone's browser needs a PIN).
+  Future<void> _openCheckIn() async {
+    if (!await PrivateToolGate.open(context) || !mounted) return;
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const MoodScreen()));

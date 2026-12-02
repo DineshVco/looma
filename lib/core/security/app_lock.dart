@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'pin_hasher.dart';
+import 'pin_vault.dart';
 import 'privacy_screen.dart';
 import 'secure_store.dart';
 
@@ -32,6 +33,7 @@ class AppLock extends ChangeNotifier {
     DateTime Function()? clock,
     Future<void> Function(bool secure)? setSecure,
     this.hashInBackground = true,
+    this.vault,
   }) : _auth = auth ?? LocalAuthentication(),
        _clock = clock ?? DateTime.now,
        _setSecure = setSecure ?? PrivacyScreen.setSecure;
@@ -46,6 +48,13 @@ class AppLock extends ChangeNotifier {
   /// Hash on a background isolate so the keypad never stutters. Tests turn
   /// it off.
   final bool hashInBackground;
+
+  /// Web only: the private tools' keys, sealed with the PIN. Opened when
+  /// the PIN is typed, forgotten whenever Looma locks.
+  final PinVault? vault;
+
+  /// Private data can be read right now (always on phones).
+  bool get privateUnlocked => vault == null || vault!.unlocked;
 
   static const String pinKey = 'looma.lock.pinHash';
   static const String wrongKey = 'looma.lock.wrongTries';
@@ -102,6 +111,7 @@ class AppLock extends ChangeNotifier {
     _lockAfter = await _readLockAfter();
     // A fresh start counts as "away": lock straight away.
     _locked = enabled;
+    vault?.lock();
     await _applyPrivacy();
     notifyListeners();
   }
@@ -143,6 +153,8 @@ class AppLock extends ChangeNotifier {
     final hashed = await _hash(pin);
     await _store.write(pinKey, hashed);
     _pinHash = hashed;
+    // Web: the vault key, sealed with the new PIN (made the first time).
+    await vault?.changePin(pin);
     if (!wasEnabled) {
       _hidePreview = true;
       await _store.write(hidePreviewKey, 'true');
@@ -160,6 +172,7 @@ class AppLock extends ChangeNotifier {
     if (waitLeft > Duration.zero) return PinResult.wait;
 
     if (await _verify(pin, stored)) {
+      await vault?.unlock(pin);
       await _resetWrongTries();
       _locked = false;
       notifyListeners();
@@ -192,6 +205,9 @@ class AppLock extends ChangeNotifier {
       await _store.delete(key);
     }
     _pinHash = null;
+    // Web: without a PIN nothing can stay sealed. The caller also deletes
+    // the private data.
+    await vault?.wipe();
     _biometrics = false;
     _wrongTries = 0;
     _waitUntil = null;
@@ -276,6 +292,7 @@ class AppLock extends ChangeNotifier {
     if (!enabled || since == null) return;
     if (_clock().difference(since) >= _lockAfter.duration) {
       _locked = true;
+      vault?.lock();
       notifyListeners();
     }
   }
@@ -284,6 +301,7 @@ class AppLock extends ChangeNotifier {
   void lockNow() {
     if (!enabled) return;
     _locked = true;
+    vault?.lock();
     notifyListeners();
   }
 

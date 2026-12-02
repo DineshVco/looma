@@ -66,28 +66,34 @@ void main() {
     expect(find.text('Guides library'), findsOneWidget);
   });
 
-  group('on the web (iPhone browser)', () {
+  // A phone's browser gets them (with a PIN): test/private_tools_web_test.
+  group('on a laptop or desktop browser', () {
     setUp(() => EncryptedBox.debugPretendWeb = true);
     tearDown(() => EncryptedBox.debugPretendWeb = null);
+    final desktop = TargetPlatformVariant.only(TargetPlatform.macOS);
 
-    testWidgets('mood, journal and safety plan: "Available in the phone app"', (
-      tester,
-    ) async {
-      _phone(tester, height: 3200);
-      await tester.pumpWidget(_app(const CareScreen()));
-      await _settle(tester);
-      expect(tester.takeException(), isNull);
-      // The private check-in row is not shown at all.
-      expect(find.text('How are you today?'), findsNothing);
-      // The three private tools stay listed, each with the note.
-      expect(find.text(EncryptedBox.webNote), findsNWidgets(3));
-      // The calm tools that keep nothing still work.
-      expect(find.text('Breathe'), findsOneWidget);
-      await tester.tap(find.text('My journal'), warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(JournalScreen), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'mood, journal and safety plan: "Available in the phone app"',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 3200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_app(const CareScreen()));
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        // The private check-in row is not shown at all.
+        expect(find.text('How are you today?'), findsNothing);
+        // The three private tools stay listed, each with the note.
+        expect(find.text(EncryptedBox.webNote), findsNWidgets(3));
+        // The calm tools that keep nothing still work.
+        expect(find.text('Breathe'), findsOneWidget);
+        await tester.tap(find.text('My journal'), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(JournalScreen), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: desktop,
+    );
 
     testWidgets('opening the journal or safety plan another way: a note', (
       tester,
@@ -109,7 +115,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(JournalScreen), findsNothing);
       expect(find.text(EncryptedBox.webNote), findsOneWidget);
-    });
+    }, variant: desktop);
   });
 
   // ───────────────────────── Breathe ─────────────────────────

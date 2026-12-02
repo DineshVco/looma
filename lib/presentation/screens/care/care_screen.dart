@@ -13,7 +13,6 @@ import '../../../data/models/category.dart';
 import '../../../data/today_for_you.dart';
 import '../../providers/app_settings.dart';
 import '../../widgets/ai_tag.dart';
-import '../../widgets/app_lock_gate.dart';
 import '../../widgets/check_in_row.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/today_for_you_card.dart';
@@ -23,10 +22,10 @@ import '../../widgets/ios.dart';
 import '../../widgets/quick_exit_button.dart';
 import '../create_post_screen.dart';
 import '../help_screen.dart';
-import '../me/app_lock_settings_screen.dart';
 import '../me/safety_plan_screen.dart';
 import 'breathe_screen.dart';
 import 'directory_screen.dart';
+import '../../widgets/private_tool_gate.dart';
 import 'ground_screen.dart';
 import 'guides_screen.dart';
 import 'journal_screen.dart';
@@ -34,15 +33,11 @@ import 'looma_guide_screen.dart';
 import 'mood_screen.dart';
 import '../../../core/theme/app_icons.dart';
 
-/// Opens the journal. With App lock on, she confirms her PIN first.
+/// Opens the journal. With App lock on, she confirms her PIN first (on a
+/// phone's browser a PIN is required; on a laptop, a note instead).
 Future<void> openJournal(BuildContext context) async {
-  // Not on the web: a clear note instead.
-  if (EncryptedBox.explainOnWeb(context)) return;
-  final lock = AppLockScope.maybeOf(context);
-  if (lock != null && lock.enabled) {
-    final ok = await confirmWithPin(context, lock);
-    if (!ok || !context.mounted) return;
-  }
+  final ok = await PrivateToolGate.open(context, confirmPin: true);
+  if (!ok || !context.mounted) return;
   await Navigator.of(
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => const JournalScreen()));
@@ -116,7 +111,7 @@ class _CareScreenState extends State<CareScreen> {
     switch (suggestion.kind) {
       case TodayTargetKind.ground:
         _push(context, const GroundScreen());
-      case TodayTargetKind.journal when EncryptedBox.supported:
+      case TodayTargetKind.journal when EncryptedBox.availableIn(context):
         await openJournal(context);
       case TodayTargetKind.guide:
         final ready = ContentScope.maybeOf(context);
@@ -163,8 +158,9 @@ class _CareScreenState extends State<CareScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     const entrance = Entrance();
-    // Private tools need safe storage, which browsers do not have.
-    final private = EncryptedBox.supported;
+    // Private tools: the phone app, or a phone's browser (with a PIN).
+    // Laptop and desktop browsers get a note instead.
+    final private = EncryptedBox.availableIn(context);
     const side = EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal);
 
     return LargeTitleScaffold(
@@ -258,8 +254,11 @@ class _CareScreenState extends State<CareScreen> {
                       subtitle:
                           private ? 'A private check-in' : EncryptedBox.webNote,
                       enabled: private,
-                      onTap: () {
-                        if (EncryptedBox.explainOnWeb(context)) return;
+                      onTap: () async {
+                        if (!await PrivateToolGate.open(context) ||
+                            !context.mounted) {
+                          return;
+                        }
                         _push(context, const MoodScreen());
                       },
                     ),

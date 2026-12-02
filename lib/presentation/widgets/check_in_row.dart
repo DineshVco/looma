@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'app_lock_gate.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_motion.dart';
@@ -82,12 +84,26 @@ class _CheckInRowState extends State<CheckInRow> {
     return DateTime(t.year, t.month, t.day);
   }
 
+  /// Loaded once it could be read (on the web: after the PIN).
+  bool _started = false;
+
+  /// The mood log can be read here: the phone app, or a phone's browser
+  /// with a Looma PIN set and Looma unlocked. Never on a laptop browser.
+  bool _usable(BuildContext context) {
+    if (EncryptedBox.supported) return true;
+    if (!EncryptedBox.availableIn(context)) return false;
+    final lock = AppLockScope.maybeOf(context);
+    return lock != null && lock.enabled && lock.privateUnlocked;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_store != null) return;
-    _store = widget.store ?? _maybeStore();
-    _load();
+    _store ??= widget.store ?? _maybeStore();
+    if (!_started && _usable(context)) {
+      _started = true;
+      _load();
+    }
   }
 
   MoodStore? _maybeStore() {
@@ -100,7 +116,7 @@ class _CheckInRowState extends State<CheckInRow> {
 
   Future<void> _load() async {
     final store = _store;
-    if (store == null || !EncryptedBox.supported) return;
+    if (store == null) return;
     try {
       final entries = await store.load();
       if (!mounted) return;
@@ -136,7 +152,7 @@ class _CheckInRowState extends State<CheckInRow> {
 
   @override
   Widget build(BuildContext context) {
-    if (_store == null || !EncryptedBox.supported || _loading) {
+    if (_store == null || !_usable(context) || _loading) {
       return const SizedBox.shrink();
     }
     final palette = context.palette;

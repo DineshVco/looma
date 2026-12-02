@@ -540,16 +540,23 @@ void main() {
       expect(find.byType(BreatheScreen), findsOneWidget);
     });
 
-    testWidgets('on the web, "Check in" explains it is in the phone app', (
-      tester,
-    ) async {
-      EncryptedBox.debugPretendWeb = true;
-      addTearDown(() => EncryptedBox.debugPretendWeb = null);
-      await _pumpHome(tester, sixInchPhone: true);
-      await tester.tap(find.byKey(const ValueKey('greeting-check-in')));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(MoodScreen), findsNothing);
-      expect(find.text(EncryptedBox.webNote), findsOneWidget);
-    });
+    testWidgets(
+      'on a laptop browser, "Check in" explains it is in the phone app',
+      (tester) async {
+        EncryptedBox.debugPretendWeb = true;
+        addTearDown(() => EncryptedBox.debugPretendWeb = null);
+        await _pumpHome(tester);
+        // A laptop window.
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        tester.view.resetPadding();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byKey(const ValueKey('greeting-check-in')));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byType(MoodScreen), findsNothing);
+        expect(find.text(EncryptedBox.webNote), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 }

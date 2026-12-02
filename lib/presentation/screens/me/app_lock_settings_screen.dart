@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../data/local_private_data.dart';
+import '../../widgets/adaptive.dart';
 
 import '../../../core/security/app_lock.dart';
 import '../../../core/theme/app_colors.dart';
@@ -62,8 +66,26 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
     await _turnOn(lock);
   }
 
+  /// On the web the PIN is what locks the private data, so turning it off
+  /// also removes that data from this phone (she is told first).
+  static const String webTurnOffMessage =
+      'Your mood log, journal and safety plan are locked with this PIN. '
+      'Turning it off removes them from this phone.';
+
   Future<void> _turnOff(AppLock lock) async {
     if (!await confirmWithPin(context, lock) || !mounted) return;
+    if (lock.vault != null) {
+      final local = context.read<LocalPrivateData>();
+      final yes = await showConfirmDialog(
+        context,
+        title: 'Turn off App lock?',
+        message: webTurnOffMessage,
+        confirmLabel: 'Turn off and remove',
+        destructive: true,
+      );
+      if (!yes || !mounted) return;
+      await local.deleteAll();
+    }
     await lock.disable();
     if (!mounted) return;
     ScaffoldMessenger.of(

@@ -13,6 +13,7 @@ import '../../widgets/floating_illustration.dart';
 import '../../widgets/ios.dart';
 import '../../widgets/quick_exit_button.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../widgets/web_private_note.dart';
 
 /// My journal: private notes, only on this phone (encrypted). List, write,
 /// edit, delete. Optional prompts to start from.
@@ -105,44 +106,46 @@ class _JournalScreenState extends State<JournalScreen> {
           ],
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: ContentWidth(
-          child:
-              entries == null
-                  ? const Center(child: CupertinoActivityIndicator())
-                  : entries.isEmpty
-                  ? ListView(
-                    children: [
-                      EmptyState(
-                        illustration: LoomaCats.heart,
-                        title: 'Your journal is empty',
-                        message:
-                            'Write whenever you like. Only you can read it, '
-                            'and it stays on this phone.',
-                        actionLabel: 'Write a note',
-                        onAction: _write,
-                      ),
-                    ],
-                  )
-                  : ListView(
-                    padding: const EdgeInsets.only(top: AppSpacing.md),
-                    children: [
-                      GroupedSection(
-                        footer: 'Only on this phone, encrypted.',
-                        children: [
-                          for (final e in entries)
-                            GroupedRow(
-                              title: e.title,
-                              subtitle: localizations.formatMediumDate(
-                                e.updatedAt,
+      body: WebPrivateNote.wrap(
+        SafeArea(
+          top: false,
+          child: ContentWidth(
+            child:
+                entries == null
+                    ? const Center(child: CupertinoActivityIndicator())
+                    : entries.isEmpty
+                    ? ListView(
+                      children: [
+                        EmptyState(
+                          illustration: LoomaCats.heart,
+                          title: 'Your journal is empty',
+                          message:
+                              'Write whenever you like. Only you can read it, '
+                              'and it stays on this phone.',
+                          actionLabel: 'Write a note',
+                          onAction: _write,
+                        ),
+                      ],
+                    )
+                    : ListView(
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
+                      children: [
+                        GroupedSection(
+                          footer: 'Only on this phone, encrypted.',
+                          children: [
+                            for (final e in entries)
+                              GroupedRow(
+                                title: e.title,
+                                subtitle: localizations.formatMediumDate(
+                                  e.updatedAt,
+                                ),
+                                onTap: () => _open(entry: e),
                               ),
-                              onTap: () => _open(entry: e),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                          ],
+                        ),
+                      ],
+                    ),
+          ),
         ),
       ),
     );

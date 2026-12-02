@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 
 import '../core/security/secure_store.dart';
 import 'encrypted_box.dart';
+import '../core/security/pin_vault.dart';
 
 /// "How are you feeling": five moods, from best to hardest.
 enum Mood {
@@ -60,11 +61,13 @@ class MoodEntry {
 
 /// Saves check-ins encrypted, only on this phone.
 class MoodStore {
-  MoodStore(SecureStore store)
+  /// [vault]: web only, seals the key with her PIN.
+  MoodStore(SecureStore store, {PinVault? vault})
     : _box = EncryptedBox(
         store,
         keyName: 'looma.mood.key',
         dataName: 'looma.mood.data',
+        vault: vault,
       );
 
   final EncryptedBox _box;

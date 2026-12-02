@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/security/secure_store.dart';
 import 'encrypted_box.dart';
+import '../core/security/pin_vault.dart';
 
 /// One private journal note.
 class JournalEntry {
@@ -65,11 +66,13 @@ class JournalEntry {
 
 /// Saves the journal encrypted, only on this phone. Newest first.
 class JournalStore {
-  JournalStore(SecureStore store, {DateTime Function()? clock})
+  /// [vault]: web only, seals the key with her PIN.
+  JournalStore(SecureStore store, {DateTime Function()? clock, PinVault? vault})
     : _box = EncryptedBox(
         store,
         keyName: 'looma.journal.key',
         dataName: 'looma.journal.data',
+        vault: vault,
       ),
       _clock = clock ?? DateTime.now;
 

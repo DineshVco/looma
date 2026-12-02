@@ -1,5 +1,6 @@
 import '../core/security/secure_store.dart';
 import 'encrypted_box.dart';
+import '../core/security/pin_vault.dart';
 
 /// Someone she can contact.
 class SafeContact {
@@ -89,8 +90,14 @@ class SafetyPlan {
 /// server, and it is not included in backups. If she loses the phone, the
 /// plan is gone too.
 class SafetyPlanStore {
-  SafetyPlanStore(SecureStore store)
-    : _box = EncryptedBox(store, keyName: keyKey, dataName: dataKey);
+  /// [vault]: web only, seals the key with her PIN.
+  SafetyPlanStore(SecureStore store, {PinVault? vault})
+    : _box = EncryptedBox(
+        store,
+        keyName: keyKey,
+        dataName: dataKey,
+        vault: vault,
+      );
 
   final EncryptedBox _box;
 

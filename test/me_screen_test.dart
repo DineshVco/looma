@@ -126,26 +126,29 @@ String? _sectionOf(WidgetTester tester, String row) {
 }
 
 void main() {
-  group('on the web (iPhone browser)', () {
+  // A phone's browser gets them (with a PIN): test/private_tools_web_test.
+  group('on a laptop or desktop browser', () {
     setUp(() => EncryptedBox.debugPretendWeb = true);
     tearDown(() => EncryptedBox.debugPretendWeb = null);
 
-    testWidgets('safety plan says "Available in the phone app"; no journal', (
-      tester,
-    ) async {
-      await _pumpMe(tester);
-      expect(tester.takeException(), isNull);
-      expect(find.text('Safety plan'), findsOneWidget);
-      expect(find.text(EncryptedBox.webNote), findsOneWidget);
-      expect(find.text('My journal'), findsNothing);
-      // Saved posts live in her account (not on the phone): still there.
-      expect(find.text('Saved posts'), findsOneWidget);
-      // Tapping the safety plan opens nothing.
-      await tester.tap(find.text('Safety plan'), warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(SafetyPlanScreen), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'safety plan says "Available in the phone app"; no journal',
+      (tester) async {
+        await _pumpMe(tester, width: 1280);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Safety plan'), findsOneWidget);
+        expect(find.text(EncryptedBox.webNote), findsOneWidget);
+        expect(find.text('My journal'), findsNothing);
+        // Saved posts live in her account (not on the phone): still there.
+        expect(find.text('Saved posts'), findsOneWidget);
+        // Tapping the safety plan opens nothing.
+        await tester.tap(find.text('Safety plan'), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(SafetyPlanScreen), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 
   testWidgets('three card sections, the profile with the cat on top', (

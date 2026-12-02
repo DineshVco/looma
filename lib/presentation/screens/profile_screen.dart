@@ -293,13 +293,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           icon: AppIcons.safety,
                           title: 'Safety plan',
                           subtitle:
-                              EncryptedBox.supported
+                              EncryptedBox.availableIn(context)
                                   ? 'Contacts, a safe place, a code word'
                                   : EncryptedBox.webNote,
-                          enabled: EncryptedBox.supported,
+                          enabled: EncryptedBox.availableIn(context),
                           onTap: () => openSafetyPlan(context),
                         ),
-                        if (EncryptedBox.supported)
+                        if (EncryptedBox.availableIn(context))
                           GroupedRow(
                             icon: AppIcons.book,
                             title: 'My journal',

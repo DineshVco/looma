@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -10,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import 'core/security/app_check.dart';
 import 'core/security/app_lock.dart';
+import 'core/security/pin_vault.dart';
 import 'core/security/secure_store.dart';
 import 'core/theme/app_theme.dart';
 import 'data/ai/ai_config.dart';
@@ -18,11 +20,13 @@ import 'data/ai/ai_usage.dart';
 import 'data/ai/firebase_ai_service.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/content_library.dart';
+import 'data/encrypted_box.dart';
 import 'data/microcopy.dart';
 import 'data/help_lines.dart';
 import 'data/journal.dart';
 import 'data/local_private_data.dart';
 import 'data/mood.dart';
+import 'data/private_data_guard.dart';
 import 'data/repositories/post_repository.dart';
 import 'data/safety_plan.dart';
 import 'firebase_options.dart';
@@ -88,7 +92,9 @@ class LoomaServices {
   static Future<LoomaServices> start() async {
     // Kept only on this phone, in secure storage: App lock and safety plan.
     final secureStore = DeviceSecureStore();
-    final appLock = AppLock(secureStore);
+    // Web (phones): the private tools' keys are also sealed with her PIN.
+    final vault = EncryptedBox.isWeb ? PinVault(secureStore) : null;
+    final appLock = AppLock(secureStore, vault: vault);
 
     final firebase = Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -122,14 +128,39 @@ class LoomaServices {
       aiUsage.load(),
     ]);
 
+    final safetyPlan = SafetyPlanStore(secureStore, vault: vault);
+    final moodLog = MoodStore(secureStore, vault: vault);
+    final journal = JournalStore(secureStore, vault: vault);
+    final guideBookmarks = GuideBookmarks(secureStore);
+
+    // Web: signing out removes her private data from this browser.
+    if (EncryptedBox.isWeb) {
+      final local = LocalPrivateData(
+        moodLog: moodLog,
+        journal: journal,
+        safetyPlan: safetyPlan,
+        guideBookmarks: guideBookmarks,
+      );
+      final guard = PrivateDataGuard(
+        wipe: () async {
+          await local.deleteAll();
+          await vault?.wipe();
+        },
+      );
+      FirebaseAuth.instance.authStateChanges().listen(
+        (user) => guard.onUser(user?.uid),
+        onError: (Object _) {},
+      );
+    }
+
     return LoomaServices._(
       theme: await theme,
       settings: await settings,
       appLock: appLock,
-      safetyPlan: SafetyPlanStore(secureStore),
-      moodLog: MoodStore(secureStore),
-      journal: JournalStore(secureStore),
-      guideBookmarks: GuideBookmarks(secureStore),
+      safetyPlan: safetyPlan,
+      moodLog: moodLog,
+      journal: journal,
+      guideBookmarks: guideBookmarks,
       content: await content,
       aiUsage: aiUsage,
     );
@@ -189,17 +220,20 @@ class LoomaApp extends StatelessWidget {
 
   /// "Forgot PIN": sign out, delete the safety plan and the journal (only
   /// the PIN protected them), then remove the lock. Her data on the server
-  /// stays.
+  /// stays. On the web the mood log goes too: its key was sealed with the
+  /// PIN.
   Future<void> _forgotPin(BuildContext context) async {
     final posts = context.read<PostRepository>();
     final plan = context.read<SafetyPlanStore>();
     final journal = context.read<JournalStore>();
+    final local = context.read<LocalPrivateData>();
     try {
       await plan.clear();
     } catch (_) {}
     try {
       await journal.clear();
     } catch (_) {}
+    if (EncryptedBox.isWeb) await local.deleteAll();
     try {
       await posts.signOut();
     } catch (_) {}

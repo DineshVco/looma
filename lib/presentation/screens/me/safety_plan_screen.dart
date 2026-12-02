@@ -8,7 +8,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/haptics.dart';
-import '../../../data/encrypted_box.dart';
 import '../../../data/safety_plan.dart';
 import '../../widgets/adaptive.dart';
 import '../../widgets/app_lock_gate.dart';
@@ -17,19 +16,17 @@ import '../../widgets/paw_loader.dart';
 import '../../widgets/looma_button.dart';
 import '../../widgets/quick_exit_button.dart';
 import '../../widgets/ios.dart';
+import '../../widgets/private_tool_gate.dart';
 import 'app_lock_settings_screen.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../widgets/web_private_note.dart';
 
 /// Opens the safety plan. With App lock on, she types her PIN (or uses her
 /// fingerprint / face) first, every time.
 Future<void> openSafetyPlan(BuildContext context) async {
-  // Not on the web: a clear note instead.
-  if (EncryptedBox.explainOnWeb(context)) return;
-  final lock = AppLockScope.maybeOf(context);
-  if (lock != null && lock.enabled) {
-    final ok = await confirmWithPin(context, lock);
-    if (!ok || !context.mounted) return;
-  }
+  // A laptop browser: a note. A phone's browser: a PIN is required.
+  final ok = await PrivateToolGate.open(context, confirmPin: true);
+  if (!ok || !context.mounted) return;
   await Navigator.of(
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => const SafetyPlanScreen()));
@@ -211,129 +208,132 @@ class _SafetyPlanScreenState extends State<SafetyPlanScreen> {
         title: 'Safety plan',
         trailing: const QuickExitButton(),
       ),
-      body: SafeArea(
-        top: false,
-        child: ContentWidth(
-          child:
-              _loading
-                  ? const Center(child: PawLoader())
-                  : ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenHorizontal,
-                      AppSpacing.md,
-                      AppSpacing.screenHorizontal,
-                      AppSpacing.xxl,
-                    ),
-                    children: [
-                      _OnlyOnPhoneCard(
-                        showLockTip: lock != null && !lock.enabled,
+      body: WebPrivateNote.wrap(
+        SafeArea(
+          top: false,
+          child: ContentWidth(
+            child:
+                _loading
+                    ? const Center(child: PawLoader())
+                    : ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.screenHorizontal,
+                        AppSpacing.md,
+                        AppSpacing.screenHorizontal,
+                        AppSpacing.xxl,
                       ),
-                      if (_loadFailed) ...[
-                        const SizedBox(height: AppSpacing.lg),
+                      children: [
+                        _OnlyOnPhoneCard(
+                          showLockTip: lock != null && !lock.enabled,
+                        ),
+                        if (_loadFailed) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            'Your saved plan could not be opened on this '
+                            'phone. You can clear it and start again.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: palette.danger,
+                            ),
+                          ),
+                        ],
+
+                        heading('Safe contacts'),
+                        for (var i = 0; i < _contacts.length; i++)
+                          _ContactRow(
+                            contact: _contacts[i],
+                            onEdit: () => _editContact(i),
+                            onRemove: () => _removeContact(i),
+                          ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _loadFailed ? null : _editContact,
+                            style: TextButton.styleFrom(
+                              foregroundColor: palette.text,
+                            ),
+                            icon: const Icon(AppIcons.personAdd),
+                            label: const Text('Add a contact'),
+                          ),
+                        ),
+
+                        heading('A safe place I can go'),
+                        TextField(
+                          controller: _place,
+                          enabled: !_loadFailed,
+                          minLines: 2,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            hintText: 'For example: my sister\'s house',
+                          ),
+                        ),
+
+                        heading('A code word to tell a friend'),
+                        TextField(
+                          controller: _codeWord,
+                          enabled: !_loadFailed,
+                          decoration: const InputDecoration(
+                            hintText:
+                                'A word that means "I need help, come now"',
+                          ),
+                        ),
+
+                        heading('Things to keep ready'),
+                        for (final (id, label) in SafetyPlan.readyItems)
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(label),
+                            value: _ready.contains(id),
+                            onChanged:
+                                _loadFailed
+                                    ? null
+                                    : (on) {
+                                      AppHaptics.selection();
+                                      setState(() {
+                                        _ready =
+                                            on == true
+                                                ? {..._ready, id}
+                                                : ({..._ready}..remove(id));
+                                      });
+                                      _changed();
+                                    },
+                          ),
+
+                        heading('Notes'),
+                        TextField(
+                          controller: _notes,
+                          enabled: !_loadFailed,
+                          minLines: 3,
+                          maxLines: 8,
+                          decoration: const InputDecoration(
+                            hintText: 'Anything else you want to remember',
+                          ),
+                        ),
+
+                        const SizedBox(height: AppSpacing.md),
                         Text(
-                          'Your saved plan could not be opened on this '
-                          'phone. You can clear it and start again.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: palette.danger,
+                          _status,
+                          key: const ValueKey('plan-status'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        LoomaButton.outline(
+                          label: 'Clear my plan',
+                          onPressed: _clear,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        Text(
+                          SafetyPlanScreen.footer,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.textSecondary,
                           ),
                         ),
                       ],
-
-                      heading('Safe contacts'),
-                      for (var i = 0; i < _contacts.length; i++)
-                        _ContactRow(
-                          contact: _contacts[i],
-                          onEdit: () => _editContact(i),
-                          onRemove: () => _removeContact(i),
-                        ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _loadFailed ? null : _editContact,
-                          style: TextButton.styleFrom(
-                            foregroundColor: palette.text,
-                          ),
-                          icon: const Icon(AppIcons.personAdd),
-                          label: const Text('Add a contact'),
-                        ),
-                      ),
-
-                      heading('A safe place I can go'),
-                      TextField(
-                        controller: _place,
-                        enabled: !_loadFailed,
-                        minLines: 2,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          hintText: 'For example: my sister\'s house',
-                        ),
-                      ),
-
-                      heading('A code word to tell a friend'),
-                      TextField(
-                        controller: _codeWord,
-                        enabled: !_loadFailed,
-                        decoration: const InputDecoration(
-                          hintText: 'A word that means "I need help, come now"',
-                        ),
-                      ),
-
-                      heading('Things to keep ready'),
-                      for (final (id, label) in SafetyPlan.readyItems)
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(label),
-                          value: _ready.contains(id),
-                          onChanged:
-                              _loadFailed
-                                  ? null
-                                  : (on) {
-                                    AppHaptics.selection();
-                                    setState(() {
-                                      _ready =
-                                          on == true
-                                              ? {..._ready, id}
-                                              : ({..._ready}..remove(id));
-                                    });
-                                    _changed();
-                                  },
-                        ),
-
-                      heading('Notes'),
-                      TextField(
-                        controller: _notes,
-                        enabled: !_loadFailed,
-                        minLines: 3,
-                        maxLines: 8,
-                        decoration: const InputDecoration(
-                          hintText: 'Anything else you want to remember',
-                        ),
-                      ),
-
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        _status,
-                        key: const ValueKey('plan-status'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      LoomaButton.outline(
-                        label: 'Clear my plan',
-                        onPressed: _clear,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        SafetyPlanScreen.footer,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+          ),
         ),
       ),
     );

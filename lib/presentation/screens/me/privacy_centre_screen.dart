@@ -18,6 +18,7 @@ import '../../widgets/content_width.dart';
 import '../../widgets/ios.dart';
 import '../../widgets/looma_button.dart';
 import '../../widgets/quick_exit_button.dart';
+import '../../widgets/app_lock_gate.dart';
 
 /// Plain words on who can see what, and "Delete my account and data".
 class PrivacyCentreScreen extends StatefulWidget {
@@ -55,6 +56,18 @@ class PrivacyCentreScreen extends StatefulWidget {
       'profile, then your login. Your mood log, journal and safety plan are '
       'deleted from this phone too. "Me too" taps, poll votes and reports '
       'you made stay, with no name or account attached.';
+
+  /// "Remove my private data from this phone".
+  static const String removeLocalTitle = 'Private data on this phone';
+  static const String removeLocalBody =
+      'Your mood log, journal, safety plan and saved guides. Your account '
+      'and posts stay.';
+  static const String removeLocalButton =
+      'Remove my private data from this phone';
+  static const String removeLocalConfirm =
+      'Your mood log, journal, safety plan and saved guides are deleted from '
+      'this phone. This cannot be undone.';
+  static const String removeLocalDone = 'Removed from this phone';
 
   /// The text blocks, kept here so a test can check the honest parts.
   static const List<(String, String)> sections = [
@@ -98,7 +111,12 @@ class PrivacyCentreScreen extends StatefulWidget {
       'Kept only on this phone',
       'Your mood log, journal and safety plan (encrypted), and settings like '
           'Dark mode, Gentle mode and Reduce motion. These never leave your '
-          'phone.',
+          'phone.\n'
+          'On the web they work on phones only, and need a Looma PIN. They '
+          'are locked with it every time you open Looma and after a minute '
+          'away, and are saved only in that browser: if you delete Looma '
+          'from your Home Screen or clear browser data, they are gone. '
+          'Signing out removes them from the phone.',
     ),
     (
       'The Weather disguise',
@@ -139,6 +157,35 @@ class _PrivacyCentreScreenState extends State<PrivacyCentreScreen> {
         });
       }
     }
+  }
+
+  /// Deletes the private data on this device (and, on the web, the PIN
+  /// vault that sealed it). The account stays.
+  Future<void> _removeLocalData() async {
+    final local = context.read<LocalPrivateData>();
+    final vault = AppLockScope.maybeOf(context)?.vault;
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await showConfirmDialog(
+      context,
+      title: 'Remove your private data?',
+      message: PrivacyCentreScreen.removeLocalConfirm,
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (!yes) return;
+    final ok = await local.deleteAll();
+    try {
+      await vault?.wipe();
+    } catch (_) {}
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? PrivacyCentreScreen.removeLocalDone
+              : PrivacyCentreScreen.localDeleteFailedTitle,
+        ),
+      ),
+    );
   }
 
   Future<void> _runDelete() async {
@@ -385,6 +432,22 @@ class _PrivacyCentreScreenState extends State<PrivacyCentreScreen> {
                 LoomaButton.outline(
                   label: 'Practice Quick exit',
                   onPressed: () => QuickExit.practice(context),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Text(
+                  PrivacyCentreScreen.removeLocalTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  PrivacyCentreScreen.removeLocalBody,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                LoomaButton.outline(
+                  key: const ValueKey('remove-local-data'),
+                  label: PrivacyCentreScreen.removeLocalButton,
+                  onPressed: _removeLocalData,
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 if (!widget.deleteFirst) deleteCard,

@@ -40,7 +40,10 @@ class GuideKnowledge {
         'code word).',
     'Privacy of Care: the journal, the mood log and the safety plan are '
         'stored only on her phone, encrypted, and never sent to Looma\'s '
-        'servers. They are only in the phone app, not in the web version.',
+        'servers. On the web they work on phones only (not laptops), need '
+        'a Looma PIN, and are kept only in that browser: deleting Looma from '
+        'the Home Screen, clearing browser data or signing out removes '
+        'them.',
     'Ask Looma Team (in Care): a question for the human Looma team. It is '
         'posted in Discuss and the team answers as "Looma Team".',
     'Gentle mode (Me → Settings): hides numbers like reply and "me too" '

@@ -15,6 +15,7 @@ import '../../widgets/mood_face.dart';
 import '../help_screen.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../widgets/quick_exit_button.dart';
+import '../../widgets/web_private_note.dart';
 
 /// How are you feeling: tap a cat face, add a line if you like, saved only
 /// on this phone. A month calendar with small coloured dots and a gentle
@@ -110,122 +111,124 @@ class _MoodScreenState extends State<MoodScreen> {
         title: 'How are you feeling',
         trailing: const QuickExitButton(),
       ),
-      body: SafeArea(
-        top: false,
-        child: ContentWidth(
-          child:
-              _loading
-                  ? const Center(child: CupertinoActivityIndicator())
-                  : ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenHorizontal,
-                      AppSpacing.lg,
-                      AppSpacing.screenHorizontal,
-                      AppSpacing.xxl,
-                    ),
-                    children: [
-                      Text(
-                        'How are you feeling today?',
-                        style: AppTypography.heading(26, palette.text),
+      body: WebPrivateNote.wrap(
+        SafeArea(
+          top: false,
+          child: ContentWidth(
+            child:
+                _loading
+                    ? const Center(child: CupertinoActivityIndicator())
+                    : ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.screenHorizontal,
+                        AppSpacing.lg,
+                        AppSpacing.screenHorizontal,
+                        AppSpacing.xxl,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.md,
-                        children: [
-                          for (final mood in Mood.values)
-                            _FaceButton(
-                              mood: mood,
-                              selected: _selected == mood,
-                              onTap: () {
-                                AppHaptics.selection();
-                                setState(() {
-                                  _selected = mood;
-                                  _status = '';
-                                });
-                              },
-                            ),
-                        ],
-                      ),
-                      if (_selected != null) ...[
+                      children: [
+                        Text(
+                          'How are you feeling today?',
+                          style: AppTypography.heading(26, palette.text),
+                        ),
                         const SizedBox(height: AppSpacing.lg),
-                        CupertinoTextField(
-                          controller: _note,
-                          maxLength: 80,
-                          placeholder: 'A few words, if you like (optional)',
-                          padding: const EdgeInsets.all(14),
-                          style: TextStyle(color: palette.text, fontSize: 16),
-                          decoration: BoxDecoration(
-                            color: palette.softFill,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.field,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.md,
+                          children: [
+                            for (final mood in Mood.values)
+                              _FaceButton(
+                                mood: mood,
+                                selected: _selected == mood,
+                                onTap: () {
+                                  AppHaptics.selection();
+                                  setState(() {
+                                    _selected = mood;
+                                    _status = '';
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        if (_selected != null) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          CupertinoTextField(
+                            controller: _note,
+                            maxLength: 80,
+                            placeholder: 'A few words, if you like (optional)',
+                            padding: const EdgeInsets.all(14),
+                            style: TextStyle(color: palette.text, fontSize: 16),
+                            decoration: BoxDecoration(
+                              color: palette.softFill,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.field,
+                              ),
                             ),
                           ),
+                          const SizedBox(height: AppSpacing.md),
+                          LoomaButton.primary(
+                            label: 'Save',
+                            showArrow: false,
+                            loading: _saving,
+                            onPressed: _save,
+                          ),
+                          if (_status.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              _status,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: palette.textSecondary),
+                            ),
+                          ],
+                          if (_selected!.offerHelp) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            const _HelpCard(),
+                          ],
+                        ],
+                        const SizedBox(height: AppSpacing.xl),
+                        Text(
+                          MoodCalendar.weeklyLine(days),
+                          key: const ValueKey('weekly-line'),
+                          style: TextStyle(fontSize: 15, color: palette.text),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        LoomaButton.primary(
-                          label: 'Save',
-                          showArrow: false,
-                          loading: _saving,
-                          onPressed: _save,
-                        ),
-                        if (_status.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            _status,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: palette.textSecondary),
-                          ),
-                        ],
-                        if (_selected!.offerHelp) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          const _HelpCard(),
-                        ],
-                      ],
-                      const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        MoodCalendar.weeklyLine(days),
-                        key: const ValueKey('weekly-line'),
-                        style: TextStyle(fontSize: 15, color: palette.text),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _MonthView(
-                        month: _month,
-                        today: _today,
-                        entries: _entries,
-                        onPrevious:
-                            () => setState(
-                              () =>
-                                  _month = DateTime(
-                                    _month.year,
-                                    _month.month - 1,
+                        _MonthView(
+                          month: _month,
+                          today: _today,
+                          entries: _entries,
+                          onPrevious:
+                              () => setState(
+                                () =>
+                                    _month = DateTime(
+                                      _month.year,
+                                      _month.month - 1,
+                                    ),
+                              ),
+                          onNext:
+                              _month.year == _today.year &&
+                                      _month.month == _today.month
+                                  ? null
+                                  : () => setState(
+                                    () =>
+                                        _month = DateTime(
+                                          _month.year,
+                                          _month.month + 1,
+                                        ),
                                   ),
-                            ),
-                        onNext:
-                            _month.year == _today.year &&
-                                    _month.month == _today.month
-                                ? null
-                                : () => setState(
-                                  () =>
-                                      _month = DateTime(
-                                        _month.year,
-                                        _month.month + 1,
-                                      ),
-                                ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        'Only on this phone. No scores and no streaks: just '
-                        'a gentle look back.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: palette.textSecondary,
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          'Only on this phone. No scores and no streaks: just '
+                          'a gentle look back.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+          ),
         ),
       ),
     );
